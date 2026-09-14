@@ -199,11 +199,14 @@ export default {
     },
     keyedImages() {
       return this.images
-        .map((image, index) => {
+        .map((image) => {
           return {
             ...image,
             si:   parseSi(image.size),
-            _key: `${ index }-${ image.imageID }-${ this.imageTag(image.tag) }`,
+            // Stable identity (no array index): the selection watcher matches
+            // rows by this key across refreshes, so an index would renumber
+            // later rows when an earlier one is deleted and drop their selection.
+            _key: `${ image.imageID }-${ image.imageName }-${ this.imageTag(image.tag) }`,
           };
         });
     },
