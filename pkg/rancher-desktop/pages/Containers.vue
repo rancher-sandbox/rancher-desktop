@@ -117,10 +117,16 @@
             class="row-check"
             align="middle"
           >
+            <!--
+              Pass the accessible name via `:label` (not `:aria-label`): the
+              Checkbox puts `label` on its inner `role="checkbox"` element,
+              whereas a bare `aria-label` attribute would fall through to the
+              wrapper. The visible label text is hidden with CSS below.
+            -->
             <Checkbox
               class="group-select-checkbox"
               :data-testid="`container-group-select-${group.ref}`"
-              :aria-label="t('containers.manage.table.group.selectAll', { group: group.ref })"
+              :label="t('containers.manage.table.group.selectAll', { group: group.ref })"
               :value="isGroupSelected(group) || isGroupIndeterminate(group)"
               :indeterminate="isGroupIndeterminate(group)"
               @update:value="setGroupSelected(group, $event)"
@@ -139,7 +145,12 @@
                 @click.stop="toggleExpand(group.ref)"
               />
               {{ group.ref }}
-              <span v-if="!!collapsed[group.ref]"> ({{ group.rows.length }})</span>
+              <!--
+                Always show the project's full container count. Groups can span
+                multiple pages (10 rows/page), so the rows visible under this
+                header may be only a slice; the total makes that discoverable.
+              -->
+              <span class="group-count"> ({{ projectTotals[group.ref] ?? group.rows.length }})</span>
             </div>
           </td>
         </tr>
@@ -300,6 +311,24 @@ export default defineComponent({
       }
 
       return result;
+    },
+    /**
+     * Total number of containers per group, across all pages (keyed by the
+     * group ref, i.e. the `projectGroup` value). Used to show the full project
+     * size in the group header even when the group is split across pages.
+     * @returns {Record<string, number>}
+     */
+    projectTotals() {
+      /** @type {Record<string, number>} */
+      const totals = {};
+
+      for (const row of this.rows) {
+        const ref = row.projectGroup;
+
+        totals[ref] = (totals[ref] || 0) + 1;
+      }
+
+      return totals;
     },
     errorMessage() {
       if (this.execError) {
@@ -647,6 +676,12 @@ export default defineComponent({
       > .icon {
         cursor: pointer;
       }
+    }
+    // The group checkbox's accessible name is provided via its `label` prop
+    // (see the template); hide the resulting visible text so only the box
+    // shows, next to the group name in the adjacent cell.
+    .group-select-checkbox :deep(.checkbox-label) {
+      display: none;
     }
     &[aria-expanded="false"] {
       :deep(~ .main-row) {
