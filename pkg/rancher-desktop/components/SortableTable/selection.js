@@ -148,6 +148,12 @@ export default {
         }
       }
 
+      // The shift-click range anchor must also point at a current row object,
+      // otherwise ranges silently re-anchor on tables that rebuild wrappers.
+      if (this.prevNode) {
+        this.prevNode = byKey.get(get(this.prevNode, this.keyField)) ?? null;
+      }
+
       const changed = rebound.length !== this.selectedRows.length ||
         rebound.some((row, i) => row !== this.selectedRows[i]);
 
@@ -156,6 +162,7 @@ export default {
       }
 
       this.selectedRows = rebound;
+
       this.$nextTick(() => {
         // Re-apply the imperative row-selected styling to the current rows.
         for (const row of rebound) {
@@ -563,7 +570,9 @@ export default {
     },
 
     clearSelection() {
-      this.update([], this.selectedRows);
+      // Pass a copy: update() splices this.selectedRows while iterating the
+      // array it is given, which would skip entries if they were the same array.
+      this.update([], this.selectedRows.slice());
     },
 
   },

@@ -4,7 +4,7 @@ import { jest } from '@jest/globals';
 
 import selectionMixin from '@pkg/components/SortableTable/selection.js';
 
-const { update } = (selectionMixin as any).methods;
+const { update, clearSelection } = (selectionMixin as any).methods;
 const pagedRowsWatcher = (selectionMixin as any).watch.pagedRows;
 
 /** Minimal `this` context for exercising the selection mixin in isolation. */
@@ -13,6 +13,7 @@ function makeContext(overrides: any = {}) {
     keyField:     'id',
     selectedRows: [],
     pagedRows:    [],
+    update, // real mixin method, for helpers (e.g. clearSelection) that delegate to it
     updateInput:  jest.fn(),
     $emit:        jest.fn(),
     $nextTick:    (cb: () => void) => cb(),
@@ -68,6 +69,43 @@ describe('SortableTable selection mixin', () => {
       pagedRowsWatcher.call(ctx);
 
       expect(ctx.$emit).not.toHaveBeenCalled();
+    });
+
+    it('re-binds the shift-click anchor (prevNode) to the current row object', () => {
+      const stale = { id: 'a', stale: true };
+      const current = { id: 'a', stale: false };
+      const ctx = makeContext({
+        selectedRows: [stale],
+        pagedRows:    [current],
+        prevNode:     stale,
+      });
+
+      pagedRowsWatcher.call(ctx);
+
+      expect(ctx.prevNode).toBe(current);
+    });
+
+    it('drops the anchor when it is no longer present', () => {
+      const ctx = makeContext({
+        selectedRows: [],
+        pagedRows:    [{ id: 'b' }],
+        prevNode:     { id: 'gone' },
+      });
+
+      pagedRowsWatcher.call(ctx);
+
+      expect(ctx.prevNode).toBeNull();
+    });
+  });
+
+  describe('clearSelection()', () => {
+    it('removes every selected row (does not splice the array it iterates)', () => {
+      const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+      const ctx = makeContext({ selectedRows: [...rows] });
+
+      clearSelection.call(ctx);
+
+      expect(ctx.selectedRows).toHaveLength(0);
     });
   });
 });
