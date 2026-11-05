@@ -8,7 +8,7 @@
     "email": "containers@suse.com"
   },
   "engines": {
-    "node": "^22.14.0"
+    "node": "^26.13.0"
   },
   "type": "module",
   "packageManager": "yarn@4.18.0",
@@ -187,7 +187,7 @@
     "posix-node": "0.12.0"
   },
   "browserslist": [
-    "node 22",
+    "node 26",
     "electron >= 35"
   ]
 }
