@@ -84,7 +84,4 @@ class Builder {
   }
 }
 
-await (new Builder()).run().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+await new Builder().run();

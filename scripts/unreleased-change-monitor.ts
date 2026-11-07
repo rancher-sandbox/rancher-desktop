@@ -118,7 +118,4 @@ async function checkForUnreleasedChanges(): Promise<void> {
   }));
 }
 
-await checkForUnreleasedChanges().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+await checkForUnreleasedChanges();
