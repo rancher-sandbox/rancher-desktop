@@ -6,24 +6,8 @@ runs:
   using: composite
   steps:
   # In case we're running on a self-hosted runner without `yarn` installed,
-  # set up NodeJS, enable `yarn`, and then handle the caching.
-  - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-    with:
-      node-version-file: package.json
-  # Install yarn, which requires installing corepack.  We need to handle Windows
-  # separately, because it falls over in git-bash.
-  - if: runner.os != 'Windows'
-    run: |
-      npm install -g corepack
-      corepack enable yarn
-    shell: bash
-  - if: runner.os == 'Windows'
-    run: npm install -g corepack
-    shell: powershell
-    continue-on-error: true
-  - if: runner.os == 'Windows'
-    run: corepack enable --install-directory $(Split-Path (Get-Command node).Source) yarn
-    shell: powershell
+  # set up NodeJS and `yarn`, and then handle the caching.
+  - uses: $/.github/actions/setup-yarn
   - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
     with:
       node-version-file: package.json
