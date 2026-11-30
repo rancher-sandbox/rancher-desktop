@@ -40,6 +40,7 @@ var startCmd = &cobra.Command{
 	Short: "Start up Rancher Desktop, or update its settings.",
 	Long: `Starts up Rancher Desktop with the specified settings.
 If it's running, behaves the same as 'rdctl set ...'.
+With --wait and no settings flags, waits for the running backend to be ready.
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := cobra.NoArgs(cmd, args); err != nil {
@@ -84,7 +85,7 @@ func doStartOrSetCommand(cmd *cobra.Command) error {
 			// `--path | -p` is not a valid option for `rdctl set...`
 			return fmt.Errorf("--path %q specified but Rancher Desktop is already running", applicationPath)
 		}
-		if err := doSetCommand(cmd); err != nil {
+		if err := doSetCommand(cmd); err != nil && !(waitForStart && errors.Is(err, errNoSettingsToChange)) {
 			return err
 		}
 	} else {
