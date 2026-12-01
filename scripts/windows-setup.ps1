@@ -49,11 +49,12 @@ if (!$SkipTools) {
         Invoke-WebRequest -UseBasicParsing -Uri 'https://get.scoop.sh' `
             | Invoke-Expression
         scoop install 7zip git go mingw nvm python unzip
-        # Install and use latest node 18* version
-        nvm install 18
-        nvm use $(nvm list | Select-String '[18\.[0-9.]+]' | Select-Object -First 1 | ForEach-Object { $_.Matches.Value })
-        # Install the yarn package manager
-        npm install --global yarn
+        # Install and use the latest Node 26 release
+        nvm install 26
+        nvm use $(nvm list | Select-String '26\.[0-9.]+' | Select-Object -First 1 | ForEach-Object { $_.Matches.Value })
+        # Node 26 doesn't include Corepack, which provides Yarn
+        npm install --global corepack
+        corepack enable yarn
     }
 }
 

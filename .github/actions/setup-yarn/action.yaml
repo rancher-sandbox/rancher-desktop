@@ -1,0 +1,25 @@
+name: Setup Yarn
+description: >-
+  Installs Node.js and Corepack, then puts the `corepack` and `yarn` commands
+  first on PATH. The Node.js version comes from package.json and the Corepack
+  version from this action's lockfile. Corepack's `yarn` command runs the Yarn
+  version set in package.json and downloads it on first use.
+
+runs:
+  using: composite
+  steps:
+  # Set up NodeJS; for us, caching here is basically not worth it.
+  - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+    with:
+      node-version-file: package.json
+
+  # Node no longer bundles Corepack. The lockfile beside this file pins it, so
+  # that Dependabot can bump it and npm checks the download's hash.
+  - shell: bash
+    working-directory: ${{ github.action_path }}
+    run: npm ci
+
+  # Put the corepack and yarn commands on PATH for later steps, ahead of any
+  # Corepack or Yarn that the runner image has.
+  - shell: bash
+    run: echo "${GITHUB_ACTION_PATH}/node_modules/.bin" >> "$GITHUB_PATH"

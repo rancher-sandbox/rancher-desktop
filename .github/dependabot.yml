@@ -19,7 +19,9 @@ updates:
 
 # Maintain dependencies for npm
 - package-ecosystem: "npm"
-  directory: "/"
+  directories:
+  - "/"
+  - "/.github/actions/setup-yarn"
   schedule:
     interval: "daily"
   cooldown:
@@ -27,7 +29,8 @@ updates:
   open-pull-requests-limit: 12
   labels: ["component/dependencies"]
   ignore:
-  - # Needs to be updated along with NodeJS version.
+  - # The major version tracks the Node version that Electron bundles, so we
+    # update it by hand when an Electron upgrade changes that version.
     dependency-name: "@types/node"
     update-types: [version-update:semver-major]
   - # We don't utilize @rancher/shell in a meaningful way. It is safe to

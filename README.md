@@ -88,8 +88,8 @@ You can now clone the repository and run `yarn`.
 2. Open a PowerShell prompt (hit Windows Key + `X` and open `Windows PowerShell`).
 3. Install [Scoop] via `iwr -useb get.scoop.sh | iex`.
 4. Install 7zip, git, go, mingw, nvm, and unzip via `scoop install 7zip git go mingw nvm python unzip`.
-   Check node version with `nvm list`. If node v22 is not installed or set as the current version, then install using `nvm install 22` and set as current using `nvm use 22.xx.xx`.
-5. Install the yarn package manager via `npm install --global yarn`
+   Check node version with `nvm list`. If node v26 is not installed or set as the current version, then install using `nvm install 26` and set as current using `nvm use 26.xx.xx`.
+5. Install Yarn as described under [Yarn](#yarn).
 6. Install Visual Studio 2017 or higher. As of this writing the latest version is available at [https://visualstudio.microsoft.com/downloads/]; if that's changed, a good search engine should find it.
 7. Make sure you have the `Windows SDK` component installed. This [Visual Studio docs] describes steps to install components.
    The [Desktop development with C++] workload needs to be selected, too.
@@ -141,17 +141,13 @@ Note that this script adds code dealing with `nvm` to a profile file
 (like `~/.bash_profile`). To add access to `nvm` to a current shell session,
 you'll need to `source` that file.
 
-Currently we build Rancher Desktop with Node 22. To install it, run:
+Currently we build Rancher Desktop with Node 26. To install it, run:
 
 ```
-nvm install 22.14
+nvm install 26
 ```
 
-Next, you'll need to install the yarn package manager:
-
-```
-npm install --global yarn
-```
+Next, install Yarn as described under [Yarn](#yarn).
 
 You'll also need to run `brew install go` if you haven't installed go.
 
@@ -175,11 +171,11 @@ yarn
 
 Ensure you have the following installed:
 
-- [Node.js][Node.js] v22. **Make sure you have any development packages
-  installed.** For example, on openSUSE Leap 15.6 you would need to install
-  `nodejs22` and `nodejs22-devel`.
+- [Node.js][Node.js] v26. **Make sure you have any development packages
+  installed.** For example, on openSUSE Tumbleweed you would need to install
+  `nodejs26` and `nodejs26-devel`.
 
-- [yarn classic][yarn-classic]
+- Yarn, as described under [Yarn](#yarn).
 
 - Go 1.22 or later.
 
@@ -200,7 +196,20 @@ to solve this issue.
 [Node.js]: https://nodejs.org/
 [ffi-napi]: https://www.npmjs.com/package/ffi-napi
 [node-gyp]: https://github.com/nodejs/node-gyp#on-unix
-[yarn-classic]: https://classic.yarnpkg.com/lang/en/docs/install/#debian-stable
+
+### Yarn
+
+We use Corepack to manage Yarn. Node 26 no longer includes Corepack, so
+install it with npm and then enable Yarn:
+
+```
+npm install --global corepack
+corepack enable yarn
+```
+
+If you previously installed Yarn 1 with `npm install --global yarn`,
+remove it first with `npm uninstall --global yarn`. Otherwise installing
+Corepack fails with an `EEXIST` error.
 
 
 ## Running
