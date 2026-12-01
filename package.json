@@ -72,7 +72,7 @@
     "node-forge": "1.4.4",
     "proxy-agent": "^8.0.3",
     "semver": "7.8.6",
-    "tar-stream": "3.2.2",
+    "tar-stream": "3.3.0",
     "which": "7.0.0",
     "yaml": "2.9.1"
   },
