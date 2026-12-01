@@ -5,9 +5,9 @@ description: >-
 runs:
   using: composite
   steps:
-  # In case we're running on a self-hosted runner without `yarn` installed,
-  # set up NodeJS and `yarn`, and then handle the caching.
   - uses: $/.github/actions/setup-yarn
+  # With `cache: yarn`, setup-node runs `yarn` to find the cache directory,
+  # so this step has to come after setup-yarn, which puts `yarn` on PATH.
   - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
     with:
       node-version-file: package.json
