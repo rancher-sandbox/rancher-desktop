@@ -1757,9 +1757,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@electron/asar@npm:4.3.2":
-  version: 4.3.2
-  resolution: "@electron/asar@npm:4.3.2"
+"@electron/asar@npm:4.3.3":
+  version: 4.3.3
+  resolution: "@electron/asar@npm:4.3.3"
   dependencies:
     glob: "npm:^14.0.2"
     minimatch: "npm:^11.0.1"
@@ -1768,7 +1768,7 @@ __metadata:
       built: true
   bin:
     asar: bin/asar.mjs
-  checksum: 10c0/06cbb3fc2abb4d21781ce2fb73751e8a17f501c093c1d0e7ab3b3664ff102a339a04c2e75394e969f0d3795c09efb0f0656434d41f992f335b8433790e5242ec
+  checksum: 10c0/855a29f1f081ab094e9dc0fe69ce8deb4cf1d65f934153534aba3b14518450b2c0c7df6c1483820ceebb9c27267906db4ba8b6a2c722f0bec856afdc38744fff
   languageName: node
   linkType: hard
 
@@ -14987,7 +14987,7 @@ __metadata:
     "@babel/plugin-proposal-private-methods": "npm:7.18.6"
     "@babel/plugin-proposal-private-property-in-object": "npm:7.21.11"
     "@docker/extension-api-client-types": "npm:0.4.2"
-    "@electron/asar": "npm:4.3.2"
+    "@electron/asar": "npm:4.3.3"
     "@electron/fuses": "npm:^2.1.3"
     "@electron/notarize": "npm:3.1.2"
     "@eslint/config-helpers": "npm:0.7.0"
