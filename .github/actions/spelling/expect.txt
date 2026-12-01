@@ -213,7 +213,6 @@ fanotify
 fav
 fcrypt
 fdx
-featurename
 FEEEFEEE
 femto
 ffi
@@ -508,7 +507,6 @@ PROMPTROLLBACKCOST
 protip
 PROXYLIST
 PSelected
-PSHOME
 psps
 ptn
 publicdomain
@@ -527,7 +525,6 @@ rcfiles
 rcompare
 rdctl
 rddepman
-rdinstall
 RDRUNAFTERINSTALL
 rdshell
 rdsudo
@@ -584,7 +581,6 @@ scinfo
 screencapture
 scriptdir
 scriptname
-scriptpath
 scrollback
 scrolllock
 sdl
