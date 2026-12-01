@@ -1,8 +1,9 @@
 name: Setup Yarn
 description: >-
-  Installs the Node.js version that package.json names and the Corepack
-  version that this action's lockfile pins, then puts that Corepack and its
-  Yarn shim first on PATH.
+  Installs Node.js and Corepack, then puts the `corepack` and `yarn` commands
+  first on PATH. The Node.js version comes from package.json and the Corepack
+  version from this action's lockfile. Corepack's `yarn` command runs the Yarn
+  version set in package.json and downloads it on first use.
 
 runs:
   using: composite
