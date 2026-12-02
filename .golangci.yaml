@@ -89,6 +89,21 @@ linters:
       allow-unused: false # report any unused nolint directives
       require-explanation: true
       require-specific: true
+    staticcheck:
+      # This list replaces golangci-lint's default instead of adding to it,
+      # so it repeats the default's ST exclusions. It also turns off the
+      # quickfix (QF) checks. They only suggest refactorings, and the
+      # staticcheck command itself runs them only behind a debug flag.
+      # https://staticcheck.dev/docs/checks
+      checks:
+        - all
+        - -ST1000
+        - -ST1003
+        - -ST1016
+        - -ST1020
+        - -ST1021
+        - -ST1022
+        - -QF*
   exclusions:
     generated: lax
     presets:
