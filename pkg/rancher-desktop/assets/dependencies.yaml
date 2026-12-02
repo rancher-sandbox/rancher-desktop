@@ -66,7 +66,7 @@ certManager:
   version: 1.21.3
 check-spelling:
   assets: []
-  version: 0.0.26
+  version: 0.0.27
 dockerBuildx:
   assets:
     - arch: amd64
