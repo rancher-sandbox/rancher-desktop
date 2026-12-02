@@ -60,20 +60,31 @@ export default defineComponent({
   computed: {
     integrationsList() {
       const results: { name: string, value: boolean, disabled: boolean, description: string }[] = [];
+      const integrations = this.integrations && typeof this.integrations === 'object' && !Array.isArray(this.integrations)
+        ? this.integrations
+        : {};
 
-      for (const [name, value] of Object.entries(this.integrations)) {
+      for (const name of Object.keys(this.busy)) {
+        if (!(name in integrations)) {
+          delete this.busy[name];
+        }
+      }
+
+      for (const [name, value] of Object.entries<unknown>(integrations)) {
         if (typeof value === 'boolean') {
           if (value === this.busy[name]) {
-            this.$delete(this.busy, name);
+            delete this.busy[name];
           }
           results.push({
             name, value, disabled: name in this.busy, description: '',
           });
         } else {
+          const description = typeof value === 'string' ? value : (value instanceof Error ? value.message : '');
+
           results.push({
-            name, value: false, disabled: true, description: value,
+            name, value: false, disabled: true, description,
           });
-          this.$delete(this.busy, name);
+          delete this.busy[name];
         }
       }
 
@@ -83,7 +94,7 @@ export default defineComponent({
 
   methods: {
     toggleIntegration(name: string, value: boolean) {
-      this.busy.name = value;
+      this.busy[name] = value;
       this.$emit('integration-set', name, value);
     },
   },
