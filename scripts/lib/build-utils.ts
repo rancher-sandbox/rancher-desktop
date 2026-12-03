@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'path';
 import util from 'util';
 
-import spawn from 'cross-spawn';
+import { spawn } from 'cross-spawn';
 import _ from 'lodash';
 import semver from 'semver';
 import webpack from 'webpack';
