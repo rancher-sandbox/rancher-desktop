@@ -19,6 +19,7 @@ package cmd
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -28,6 +29,8 @@ import (
 	"github.com/rancher-sandbox/rancher-desktop/src/go/rdctl/pkg/config"
 	options "github.com/rancher-sandbox/rancher-desktop/src/go/rdctl/pkg/options/generated"
 )
+
+var errNoSettingsToChange = errors.New("no settings to change were given")
 
 // setCmd represents the set command
 var setCmd = &cobra.Command{
@@ -59,7 +62,7 @@ func doSetCommand(cmd *cobra.Command) error {
 		cmd.SilenceUsage = true
 		return err
 	} else if changedSettings == nil {
-		return fmt.Errorf("%s command: no settings to change were given", cmd.Name())
+		return fmt.Errorf("%s command: %w", cmd.Name(), errNoSettingsToChange)
 	}
 	cmd.SilenceUsage = true
 	jsonBuffer, err := json.Marshal(changedSettings)
