@@ -8189,14 +8189,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cross-spawn@npm:7.1.0":
-  version: 7.1.0
-  resolution: "cross-spawn@npm:7.1.0"
+"cross-spawn@npm:7.1.1":
+  version: 7.1.1
+  resolution: "cross-spawn@npm:7.1.1"
   dependencies:
     path-key: "npm:^3.1.0"
     shebang-command: "npm:^2.0.0"
     which: "npm:^2.0.1"
-  checksum: 10c0/7da3139f52a5f4dd6855a671c36534d2a46c2a4924a26ec058b57c0a0b444090fe0b7dd03617d50bd866bce65404878d40860b7f6d97d0d3e6d8ffc6e0c7d11f
+  checksum: 10c0/00f2f11c442b7e921e84f1a0948c93fd5fab5d6d4578bf380fa42241c7e9d4fd4ed94596ef2e4dd9175478acff6ea3d5a2689d2a1ce763637b931952da934ad7
   languageName: node
   linkType: hard
 
@@ -15052,7 +15052,7 @@ __metadata:
     chart.js: "npm:4.6.2"
     cookie-universal: "npm:2.2.2"
     cross-env: "npm:10.1.0"
-    cross-spawn: "npm:7.1.0"
+    cross-spawn: "npm:7.1.1"
     css-loader: "npm:7.1.5"
     dayjs: "npm:1.11.23"
     dmg-license: "npm:1.0.11"
