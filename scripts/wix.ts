@@ -28,7 +28,4 @@ async function run() {
   await buildInstaller(distDir, appDir);
 }
 
-run().catch((ex) => {
-  console.error(ex);
-  process.exit(1);
-});
+await run();

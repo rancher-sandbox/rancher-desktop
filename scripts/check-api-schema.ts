@@ -148,7 +148,7 @@ function checkObject(setting: RecursiveReadonly<any>, schema: schemaNode, path: 
   return errors;
 }
 
-(async function() {
+await (async function() {
   const schema = yaml.parse(await fs.promises.readFile(schemaPath, { encoding: 'utf-8' }));
   const errors = checkObject(defaultSettings, schema.components.schemas.preferences);
 
