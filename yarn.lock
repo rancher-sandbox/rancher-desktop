@@ -10460,14 +10460,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^14.0.7":
-  version: 14.0.7
-  resolution: "glob@npm:14.0.7"
+"glob@npm:^15.0.0":
+  version: 15.0.0
+  resolution: "glob@npm:15.0.0"
   dependencies:
     minimatch: "npm:^11.0.5"
-    minipass: "npm:^7.1.3"
-    path-scurry: "npm:^3.0.0"
-  checksum: 10c0/fc95b248627a46b1f142a82f1b95c23a3b38be60ffe788a8c08aa6b34edb730660b023df50e759d932a99970a70fe6546beb2ebd603e1d4daf2cfe36887474e9
+    path-scurry: "npm:^4.1.0"
+  checksum: 10c0/b31eb85d626c005aa511974780dfd720e733339fff38387571d60bc70ae925fe9e7084516df37ef465eec6f1271d0450a3eeaf9ad2b952d612ddeb9d9dbe38ca
   languageName: node
   linkType: hard
 
@@ -14058,6 +14057,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"path-scurry@npm:^4.1.0":
+  version: 4.1.0
+  resolution: "path-scurry@npm:4.1.0"
+  checksum: 10c0/005c184e0271763b85d2a2a8bcc0b87a2881d3af56401484f960681b517e8f76f7d7a6b683ff6922d756a232ac48b11fb8f075080e97ef62708f3fd36349f204
+  languageName: node
+  linkType: hard
+
 "path-to-regexp@npm:0.1.12":
   version: 0.1.12
   resolution: "path-to-regexp@npm:0.1.12"
@@ -15067,7 +15073,7 @@ __metadata:
     extract-zip: "npm:2.0.1"
     floating-vue: "npm:5.4.0"
     fs-extra: "npm:11.4.1"
-    glob: "npm:^14.0.7"
+    glob: "npm:^15.0.0"
     globals: "npm:17.14.0"
     intl-messageformat: "npm:12.2.1"
     jest: "npm:30.5.2"
