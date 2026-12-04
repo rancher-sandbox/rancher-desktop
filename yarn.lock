@@ -3916,15 +3916,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/cross-spawn@npm:6.0.6":
-  version: 6.0.6
-  resolution: "@types/cross-spawn@npm:6.0.6"
-  dependencies:
-    "@types/node": "npm:*"
-  checksum: 10c0/e3d476bb6b3a54a8934a97fe6ee4bd13e2e5eb29073929a4be76a52466602ffaea420b20774ffe8503f9fa24f3ae34817e95e7f625689fb0d1c10404f5b2889c
-  languageName: node
-  linkType: hard
-
 "@types/debug@npm:^4.1.6":
   version: 4.1.12
   resolution: "@types/debug@npm:4.1.12"
@@ -7995,14 +7986,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cross-spawn@npm:7.1.2":
-  version: 7.1.2
-  resolution: "cross-spawn@npm:7.1.2"
+"cross-spawn@npm:8.0.0":
+  version: 8.0.0
+  resolution: "cross-spawn@npm:8.0.0"
   dependencies:
-    path-key: "npm:^3.1.0"
+    path-key: "npm:^4.0.0"
     shebang-command: "npm:^2.0.0"
-    which: "npm:^2.0.1"
-  checksum: 10c0/cecdc14aceff68436dd7472d0a64dc26c7e60bdd976089380c0ec2fccb8fe6ac31a9c4832f573f28b4b6e4c8c091baae8ea93ce4254ad26934b590cad26680d1
+  checksum: 10c0/992d1d40e781bd45606c37f9c858741e2cf330ec5eee0dcec10df08f4f78c811f1690b8b1691cb3bf14307e64ded9bc4894fdc3417003717e4b1ad0f5a70f591
   languageName: node
   linkType: hard
 
@@ -13750,6 +13740,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"path-key@npm:^4.0.0":
+  version: 4.0.0
+  resolution: "path-key@npm:4.0.0"
+  checksum: 10c0/794efeef32863a65ac312f3c0b0a99f921f3e827ff63afa5cb09a377e202c262b671f7b3832a4e64731003fa94af0263713962d317b9887bd1e0c48a342efba3
+  languageName: node
+  linkType: hard
+
 "path-parse@npm:^1.0.7":
   version: 1.0.7
   resolution: "path-parse@npm:1.0.7"
@@ -14714,7 +14711,6 @@ __metadata:
     "@napi-rs/xattr": "npm:^1.0.3"
     "@playwright/test": "npm:1.65.1"
     "@rancher/components": "npm:0.3.0-alpha.1"
-    "@types/cross-spawn": "npm:6.0.6"
     "@types/dompurify": "npm:3.2.0"
     "@types/ejs": "npm:3.1.5"
     "@types/jest": "npm:30.0.0"
@@ -14749,7 +14745,7 @@ __metadata:
     chart.js: "npm:4.6.2"
     cookie-universal: "npm:2.2.2"
     cross-env: "npm:10.1.0"
-    cross-spawn: "npm:7.1.2"
+    cross-spawn: "npm:8.0.0"
     css-loader: "npm:7.1.5"
     dayjs: "npm:1.11.23"
     dmg-license: "npm:1.0.11"
