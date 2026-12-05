@@ -367,14 +367,14 @@ spinOperator:
 spinShim:
   assets:
     - arch: amd64
-      checksum: sha256:b5f1418603852e886fcf2da3fff275afff9c7ea13dc07a61421d6e61c717306c
+      checksum: sha256:8d1a8270d11f70e44618fdc3ac47f78f8d76caa489e50a5a38bdd62e4e3cee74
       platform: linux
-      url: https://github.com/spinframework/containerd-shim-spin/releases/download/v0.27.2/containerd-shim-spin-v2-linux-x86_64.tar.gz
+      url: https://github.com/spinframework/containerd-shim-spin/releases/download/v0.28.0/containerd-shim-spin-v2-linux-x86_64.tar.gz
     - arch: arm64
-      checksum: sha256:64e15410280de889ca8e868b6956b81d94425aca191b6aeb4af9637596ec4776
+      checksum: sha256:a067c5f8bbb17eab089ffe604c52630c2b2c923442723b2a3e84255ce00eeaa9
       platform: linux
-      url: https://github.com/spinframework/containerd-shim-spin/releases/download/v0.27.2/containerd-shim-spin-v2-linux-aarch64.tar.gz
-  version: 0.27.2
+      url: https://github.com/spinframework/containerd-shim-spin/releases/download/v0.28.0/containerd-shim-spin-v2-linux-aarch64.tar.gz
+  version: 0.28.0
 steve:
   assets:
     - arch: amd64
