@@ -3650,7 +3650,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@sigstore/core@npm:^3.2.0, @sigstore/core@npm:^3.2.1":
+"@sigstore/core@npm:^3.2.0":
   version: 3.2.1
   resolution: "@sigstore/core@npm:3.2.1"
   checksum: 10c0/b7f7dadf07234b6fa110dfeedd8453c6d81fa0fc77731c097dc72b3fb9e0e8750e7b3fa82c33f4b9d8bdda1be634eda18231f5dad1679bdf31f204f855926f61
@@ -3675,27 +3675,6 @@ __metadata:
     make-fetch-happen: "npm:^15.0.4"
     proc-log: "npm:^6.1.0"
   checksum: 10c0/88a6e5d2ce49477a52574d5dd5f4531cbb3472435fad29730969b77988efb23bdd5ce031a74f738da5b24c950f99030704b75b8cc65d5179b56ce9ede9711784
-  languageName: node
-  linkType: hard
-
-"@sigstore/tuf@npm:^4.0.2":
-  version: 4.0.2
-  resolution: "@sigstore/tuf@npm:4.0.2"
-  dependencies:
-    "@sigstore/protobuf-specs": "npm:^0.5.0"
-    tuf-js: "npm:^4.1.0"
-  checksum: 10c0/eb7ba5b9d4859948bfd5552a1c6d93f0d05b9482bf21dede53779ea429f833dcd13c3a52524596c556729d75d85326ce0a7d0857d3d23ef99784b0e94e948818
-  languageName: node
-  linkType: hard
-
-"@sigstore/verify@npm:^3.1.1":
-  version: 3.1.1
-  resolution: "@sigstore/verify@npm:3.1.1"
-  dependencies:
-    "@sigstore/bundle": "npm:^4.0.0"
-    "@sigstore/core": "npm:^3.2.1"
-    "@sigstore/protobuf-specs": "npm:^0.5.0"
-  checksum: 10c0/3b8c0b224b23a0e215e90a60a03193b77f333d9fd6838671aec2aef1bc9e8d42b9cb5cf246d5fb31135705bef0384e919364c5ba7f749e2cb4c10c93ae856a5c
   languageName: node
   linkType: hard
 
@@ -3773,23 +3752,6 @@ __metadata:
   dependencies:
     defer-to-connect: "npm:^2.0.0"
   checksum: 10c0/73946918c025339db68b09abd91fa3001e87fc749c619d2e9c2003a663039d4c3cb89836c98a96598b3d47dec2481284ba85355392644911f5ecd2336536697f
-  languageName: node
-  linkType: hard
-
-"@tufjs/canonical-json@npm:2.0.0":
-  version: 2.0.0
-  resolution: "@tufjs/canonical-json@npm:2.0.0"
-  checksum: 10c0/52c5ffaef1483ed5c3feedfeba26ca9142fa386eea54464e70ff515bd01c5e04eab05d01eff8c2593291dcaf2397ca7d9c512720e11f52072b04c47a5c279415
-  languageName: node
-  linkType: hard
-
-"@tufjs/models@npm:4.1.0":
-  version: 4.1.0
-  resolution: "@tufjs/models@npm:4.1.0"
-  dependencies:
-    "@tufjs/canonical-json": "npm:2.0.0"
-    minimatch: "npm:^10.1.1"
-  checksum: 10c0/0a4ab524061c97bb43ccd3ffaaaed224eb41469fa2b748f66599d298798f7556e7158a12a9cbdfb89476df0ae538ca562292ac10909e411aa17f81f72b3e8931
   languageName: node
   linkType: hard
 
@@ -5544,11 +5506,11 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@yarnpkg/cli@npm:4.18.0":
-  version: 4.18.0
-  resolution: "@yarnpkg/cli@npm:4.18.0"
+"@yarnpkg/cli@npm:4.19.0":
+  version: 4.19.0
+  resolution: "@yarnpkg/cli@npm:4.19.0"
   dependencies:
-    "@yarnpkg/core": "npm:^4.9.1"
+    "@yarnpkg/core": "npm:^4.9.3"
     "@yarnpkg/fslib": "npm:^3.1.5"
     "@yarnpkg/libzip": "npm:^3.2.2"
     "@yarnpkg/parsers": "npm:^3.1.0"
@@ -5566,30 +5528,30 @@ __metadata:
     "@yarnpkg/plugin-interactive-tools": "npm:^4.1.1"
     "@yarnpkg/plugin-jsr": "npm:^1.1.2"
     "@yarnpkg/plugin-link": "npm:^3.0.3"
-    "@yarnpkg/plugin-nm": "npm:^4.1.1"
-    "@yarnpkg/plugin-npm": "npm:^3.7.1"
-    "@yarnpkg/plugin-npm-cli": "npm:^4.5.1"
+    "@yarnpkg/plugin-nm": "npm:^4.1.2"
+    "@yarnpkg/plugin-npm": "npm:^3.8.0"
+    "@yarnpkg/plugin-npm-cli": "npm:^4.6.0"
     "@yarnpkg/plugin-pack": "npm:^4.0.5"
     "@yarnpkg/plugin-patch": "npm:^4.0.6"
-    "@yarnpkg/plugin-pnp": "npm:^4.2.1"
-    "@yarnpkg/plugin-pnpm": "npm:^2.3.1"
+    "@yarnpkg/plugin-pnp": "npm:^4.2.2"
+    "@yarnpkg/plugin-pnpm": "npm:^2.3.2"
     "@yarnpkg/plugin-stage": "npm:^4.0.3"
     "@yarnpkg/plugin-typescript": "npm:^4.1.4"
     "@yarnpkg/plugin-version": "npm:^4.3.0"
     "@yarnpkg/plugin-workspace-tools": "npm:^4.1.8"
-    "@yarnpkg/shell": "npm:^4.1.3"
+    "@yarnpkg/shell": "npm:^4.1.4"
     ci-info: "npm:^4.0.0"
     clipanion: "npm:^4.0.0-rc.2"
     semver: "npm:^7.8.5"
     tslib: "npm:^2.4.0"
     typanion: "npm:^3.14.0"
   peerDependencies:
-    "@yarnpkg/core": ^4.9.1
-  checksum: 10c0/d58213e49dc8c09f2bfc2c4d07d8ecae5a32036988f6f110aa77b2f4ec50edc6930bb2e1245ba63ca084c4a5b3143a7debd86187189572e1201bec195c3fd749
+    "@yarnpkg/core": ^4.9.3
+  checksum: 10c0/42861d779e1a8b64ec45eaed463d437f76cf79b3ff59548e3f7eadef6e2d4bf4d50814a5040e887b05b29c2305173ad664dacfb8c172252a94398b42b500805c
   languageName: node
   linkType: hard
 
-"@yarnpkg/core@npm:^4.9.1, @yarnpkg/core@npm:^4.9.3":
+"@yarnpkg/core@npm:^4.9.3":
   version: 4.9.3
   resolution: "@yarnpkg/core@npm:4.9.3"
   dependencies:
@@ -5666,14 +5628,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@yarnpkg/nm@npm:^4.1.1":
-  version: 4.1.1
-  resolution: "@yarnpkg/nm@npm:4.1.1"
+"@yarnpkg/nm@npm:^4.1.2":
+  version: 4.1.2
+  resolution: "@yarnpkg/nm@npm:4.1.2"
   dependencies:
-    "@yarnpkg/core": "npm:^4.9.1"
+    "@yarnpkg/core": "npm:^4.9.3"
     "@yarnpkg/fslib": "npm:^3.1.5"
-    "@yarnpkg/pnp": "npm:^4.1.7"
-  checksum: 10c0/07c8b3cce895573146853bd8c7f7d8ca851c5e8ff1d4c7ab44d33ddc023d162b5a6479b58728fc2ce74f015371e512ddfd149021df8dc959d80664b2fda76a14
+    "@yarnpkg/pnp": "npm:^4.1.8"
+  checksum: 10c0/1bb5020f5db71bcdb527b68f10f6e772d5b1f2d2b55b3f5e623fc78f35c29a37b296db790e3cb161c60b9efdacff456db390420d5b37a1cbfbbe92463e9098c1
   languageName: node
   linkType: hard
 
@@ -5890,29 +5852,29 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@yarnpkg/plugin-nm@npm:^4.1.1":
-  version: 4.1.1
-  resolution: "@yarnpkg/plugin-nm@npm:4.1.1"
+"@yarnpkg/plugin-nm@npm:^4.1.2":
+  version: 4.1.2
+  resolution: "@yarnpkg/plugin-nm@npm:4.1.2"
   dependencies:
     "@yarnpkg/fslib": "npm:^3.1.5"
     "@yarnpkg/libzip": "npm:^3.2.2"
-    "@yarnpkg/nm": "npm:^4.1.1"
+    "@yarnpkg/nm": "npm:^4.1.2"
     "@yarnpkg/parsers": "npm:^3.1.0"
-    "@yarnpkg/plugin-pnp": "npm:^4.2.1"
-    "@yarnpkg/pnp": "npm:^4.1.7"
-    "@zkochan/cmd-shim": "npm:^5.1.0"
+    "@yarnpkg/plugin-pnp": "npm:^4.2.2"
+    "@yarnpkg/pnp": "npm:^4.1.8"
+    "@zkochan/cmd-shim": "npm:^7.0.0"
     clipanion: "npm:^4.0.0-rc.2"
     tslib: "npm:^2.4.0"
   peerDependencies:
-    "@yarnpkg/cli": ^4.18.0
-    "@yarnpkg/core": ^4.9.1
-  checksum: 10c0/03aa2627c68fed6826f505020cc91eb60e920d037ea8e2a3710accd7bf9449b5b8dde42ba761fa18124d1a59de792191343a30a31287d530d0a0a381cca54904
+    "@yarnpkg/cli": ^4.19.0
+    "@yarnpkg/core": ^4.9.3
+  checksum: 10c0/1f95f6bb5ec3eaf27a6f503ecd46a7610344585611fcdcdbd6440c4df2af510b6ada7f379c42805b18d3437887e0c4aab41dddc276ceb91031a824a02cd69be6
   languageName: node
   linkType: hard
 
-"@yarnpkg/plugin-npm-cli@npm:^4.5.1":
-  version: 4.5.1
-  resolution: "@yarnpkg/plugin-npm-cli@npm:4.5.1"
+"@yarnpkg/plugin-npm-cli@npm:^4.6.0":
+  version: 4.6.0
+  resolution: "@yarnpkg/plugin-npm-cli@npm:4.6.0"
   dependencies:
     "@yarnpkg/fslib": "npm:^3.1.5"
     clipanion: "npm:^4.0.0-rc.2"
@@ -5922,30 +5884,31 @@ __metadata:
     tslib: "npm:^2.4.0"
     typanion: "npm:^3.14.0"
   peerDependencies:
-    "@yarnpkg/cli": ^4.18.0
-    "@yarnpkg/core": ^4.9.1
-    "@yarnpkg/plugin-npm": ^3.7.1
+    "@yarnpkg/cli": ^4.19.0
+    "@yarnpkg/core": ^4.9.3
+    "@yarnpkg/plugin-npm": ^3.8.0
     "@yarnpkg/plugin-pack": ^4.0.5
-  checksum: 10c0/27755379482aea9d3947eb4c85eae561be61c404fcbdc76d44fe5f23329a2c07ebab8f39c2e0e505b332b9799477230ce9c6f8c39b6c375bfb94776cf48ac96a
+  checksum: 10c0/766f93b8aa03d8567b84fbb92130a36d8a4c43d11da6f16853aa72530f1a58141c60bf3638015e91b078241773383ab786ac261060d6786f23323b10035aa7e8
   languageName: node
   linkType: hard
 
-"@yarnpkg/plugin-npm@npm:^3.7.1":
-  version: 3.7.1
-  resolution: "@yarnpkg/plugin-npm@npm:3.7.1"
+"@yarnpkg/plugin-npm@npm:^3.8.0":
+  version: 3.8.0
+  resolution: "@yarnpkg/plugin-npm@npm:3.8.0"
   dependencies:
+    "@sigstore/bundle": "npm:^4.0.0"
+    "@sigstore/sign": "npm:^4.1.1"
     "@yarnpkg/fslib": "npm:^3.1.5"
     enquirer: "npm:^2.3.6"
     es-toolkit: "npm:^1.39.7"
     micromatch: "npm:^4.0.2"
     semver: "npm:^7.8.5"
-    sigstore: "npm:^4.1.1"
     ssri: "npm:^12.0.0"
     tslib: "npm:^2.4.0"
   peerDependencies:
-    "@yarnpkg/core": ^4.9.1
+    "@yarnpkg/core": ^4.9.3
     "@yarnpkg/plugin-pack": ^4.0.5
-  checksum: 10c0/468001b52517dea3e77443035448ee238dc461c6981f1a8614e45e2708717b57fc45af168ec6fb5d69ef63e30128d4f67714636bd4f09e13b58a3ca0e60a7ef1
+  checksum: 10c0/0ffaec4dfcaa6bdb6d4baca724404a1c42e74d074d16080f650abbecdfd9e52d30645ef0b6633c056e48dfaa4a697efc5a038c93a3958cb85deb0354096c1320
   languageName: node
   linkType: hard
 
@@ -5980,37 +5943,37 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@yarnpkg/plugin-pnp@npm:^4.2.1":
-  version: 4.2.1
-  resolution: "@yarnpkg/plugin-pnp@npm:4.2.1"
+"@yarnpkg/plugin-pnp@npm:^4.2.2":
+  version: 4.2.2
+  resolution: "@yarnpkg/plugin-pnp@npm:4.2.2"
   dependencies:
     "@yarnpkg/fslib": "npm:^3.1.5"
     "@yarnpkg/plugin-stage": "npm:^4.0.3"
-    "@yarnpkg/pnp": "npm:^4.1.7"
+    "@yarnpkg/pnp": "npm:^4.1.8"
     clipanion: "npm:^4.0.0-rc.2"
     micromatch: "npm:^4.0.2"
     tslib: "npm:^2.4.0"
   peerDependencies:
-    "@yarnpkg/cli": ^4.18.0
-    "@yarnpkg/core": ^4.9.1
-  checksum: 10c0/bab2414530a5a80a7132b2f2898d9117dcf4e9aee7ac5bb89d36bb50969c4ae3e55da8f02d37add6dd448c646a83db24ad298d4583232dab6ddb42ad90cad463
+    "@yarnpkg/cli": ^4.19.0
+    "@yarnpkg/core": ^4.9.3
+  checksum: 10c0/9cf394a5f59b33f8ddc9f5017c3073c2884be4a02251c6d565584c7747ab1f60cb18bddb61985ef8d0bd8bde35a64ad2a642aa78b5bb92c00f821ecb8db61c0c
   languageName: node
   linkType: hard
 
-"@yarnpkg/plugin-pnpm@npm:^2.3.1":
-  version: 2.3.1
-  resolution: "@yarnpkg/plugin-pnpm@npm:2.3.1"
+"@yarnpkg/plugin-pnpm@npm:^2.3.2":
+  version: 2.3.2
+  resolution: "@yarnpkg/plugin-pnpm@npm:2.3.2"
   dependencies:
     "@yarnpkg/fslib": "npm:^3.1.5"
-    "@yarnpkg/plugin-pnp": "npm:^4.2.1"
+    "@yarnpkg/plugin-pnp": "npm:^4.2.2"
     "@yarnpkg/plugin-stage": "npm:^4.0.3"
     clipanion: "npm:^4.0.0-rc.2"
     p-limit: "npm:^2.2.0"
     tslib: "npm:^2.4.0"
   peerDependencies:
-    "@yarnpkg/cli": ^4.18.0
-    "@yarnpkg/core": ^4.9.1
-  checksum: 10c0/2a019d1acea0c9e9e090b3b9c003a2780c62d1a88db441f0858668a741a2ab142bcdf6930113892e8add724421931ac2e18317114324230b685d02ff7a07530e
+    "@yarnpkg/cli": ^4.19.0
+    "@yarnpkg/core": ^4.9.3
+  checksum: 10c0/9983449884331ae09efcc9de9f75ed1bf33be73b4b8aa5fd78de377ac78abe8f6471fb73601a8b298bfed382e7eb8ea8b2ecd16ef83091388363e1f9ff39bf5e
   languageName: node
   linkType: hard
 
@@ -6085,17 +6048,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@yarnpkg/pnp@npm:^4.1.7":
-  version: 4.1.7
-  resolution: "@yarnpkg/pnp@npm:4.1.7"
+"@yarnpkg/pnp@npm:^4.1.8":
+  version: 4.1.8
+  resolution: "@yarnpkg/pnp@npm:4.1.8"
   dependencies:
     "@types/node": "npm:^18.19.124"
     "@yarnpkg/fslib": "npm:^3.1.5"
-  checksum: 10c0/d1b0fbc5b948e8732965d7674e78ed074da84962f4161788bf42de6d9f32b739cf632a0786cfaa920e3d07a9879b8e440da15d2888cae0066c329ea02950b332
+  checksum: 10c0/5fa474f7fe5d299a1411f7cdeda8dfeba72e1c01cf660177829bb29a1c8efa929c57d68df3c3453c6b39c4764480116f601f41ece54efe935c4a84c3d4a9373e
   languageName: node
   linkType: hard
 
-"@yarnpkg/shell@npm:^4.1.3, @yarnpkg/shell@npm:^4.1.4":
+"@yarnpkg/shell@npm:^4.1.4":
   version: 4.1.4
   resolution: "@yarnpkg/shell@npm:4.1.4"
   dependencies:
@@ -6122,14 +6085,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@zkochan/cmd-shim@npm:^5.1.0":
-  version: 5.4.1
-  resolution: "@zkochan/cmd-shim@npm:5.4.1"
+"@zkochan/cmd-shim@npm:^7.0.0":
+  version: 7.0.0
+  resolution: "@zkochan/cmd-shim@npm:7.0.0"
   dependencies:
     cmd-extension: "npm:^1.0.2"
     graceful-fs: "npm:^4.2.10"
     is-windows: "npm:^1.0.2"
-  checksum: 10c0/59ef924e62aa6ddb6867e6e9b6b9b428fcb0d47a647b2e43fc0ed1e0af6812c140e224265b0f33149a2e833475b3109ed55b278882a3f59dd4f27a5ed8e1356f
+  checksum: 10c0/1da41bfa77f270bcd7cb1f6387da47e1e05fd9d63c7a32345be7105c77a9d19410e7355374215a981c6cc50cafa0cf85fbac7b865990e0da60b7c184a425a523
   languageName: node
   linkType: hard
 
@@ -12460,7 +12423,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"make-fetch-happen@npm:^15.0.1, make-fetch-happen@npm:^15.0.4":
+"make-fetch-happen@npm:^15.0.4":
   version: 15.0.6
   resolution: "make-fetch-happen@npm:15.0.6"
   dependencies:
@@ -12693,7 +12656,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^10.1.1, minimatch@npm:^10.2.2, minimatch@npm:^10.2.5, minimatch@npm:^9.0.3 || ^10.0.1, minimatch@npm:~10.2.4":
+"minimatch@npm:^10.2.2, minimatch@npm:^10.2.5, minimatch@npm:^9.0.3 || ^10.0.1, minimatch@npm:~10.2.4":
   version: 10.2.6
   resolution: "minimatch@npm:10.2.6"
   dependencies:
@@ -14739,7 +14702,7 @@ __metadata:
     "@xterm/addon-search": "npm:0.16.0"
     "@xterm/addon-web-links": "npm:0.12.0"
     "@xterm/xterm": "npm:6.0.0"
-    "@yarnpkg/cli": "npm:4.18.0"
+    "@yarnpkg/cli": "npm:4.19.0"
     "@yarnpkg/core": "npm:^4.9.3"
     "@yarnpkg/types": "npm:^4.0.1"
     async-mutex: "npm:^0.5.0"
@@ -15714,20 +15677,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"sigstore@npm:^4.1.1":
-  version: 4.1.1
-  resolution: "sigstore@npm:4.1.1"
-  dependencies:
-    "@sigstore/bundle": "npm:^4.0.0"
-    "@sigstore/core": "npm:^3.2.1"
-    "@sigstore/protobuf-specs": "npm:^0.5.0"
-    "@sigstore/sign": "npm:^4.1.1"
-    "@sigstore/tuf": "npm:^4.0.2"
-    "@sigstore/verify": "npm:^3.1.1"
-  checksum: 10c0/8ebe0c2a7cb3cf9ed9fb775636ab2ae364cbdea9360ea256ab003d83b83dd5eeda8dd899cffcd3853fe711425c481fab2a74246772d75e3ecb9a9483f6700289
-  languageName: node
-  linkType: hard
-
 "simple-update-notifier@npm:2.0.0":
   version: 2.0.0
   resolution: "simple-update-notifier@npm:2.0.0"
@@ -16694,17 +16643,6 @@ __metadata:
   bin:
     tsx: dist/cli.mjs
   checksum: 10c0/3c5fc53e578da87d3a63565286b1ecbb0e01b9bb646daec1957294ef890d14f22cc67bb4b09b5daffab0e7ce0217b1e7645393feb0f524b1ddf26ae9595d7e75
-  languageName: node
-  linkType: hard
-
-"tuf-js@npm:^4.1.0":
-  version: 4.1.0
-  resolution: "tuf-js@npm:4.1.0"
-  dependencies:
-    "@tufjs/models": "npm:4.1.0"
-    debug: "npm:^4.4.3"
-    make-fetch-happen: "npm:^15.0.1"
-  checksum: 10c0/38330b0b2d16f7f58eccd49b3a6ff0f87dd20743d6f2c26c2621089d8d83d807808e0e660c5be891122538d32db250e3e88267da4421537253e7aa99a45e5800
   languageName: node
   linkType: hard
 
