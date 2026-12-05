@@ -5,6 +5,8 @@ import path from 'path';
 
 import { jest } from '@jest/globals';
 
+import { ContainerEngine } from '@pkg/config/settings';
+import mainEvents from '@pkg/main/mainEvents';
 import paths from '@pkg/utils/paths';
 import mockModules from '@pkg/utils/testUtils/mockModules';
 
@@ -61,10 +63,24 @@ describeUnix(CheckerDockerCLISymlink, () => {
     await rm(appDir, { recursive: true, force: true });
   });
 
-  it('should be applicable', async() => {
+  it('should be applicable with the Moby container engine', async() => {
     const subject = new CheckerDockerCLISymlink(executable);
 
+    jest.spyOn(mainEvents, 'invoke').mockImplementation(
+      () => Promise.resolve({ containerEngine: { name: ContainerEngine.MOBY } }) as any,
+    );
+
     await expect(subject.applicable()).resolves.toBeTruthy();
+  });
+
+  it('should not be applicable with the containerd container engine', async() => {
+    const subject = new CheckerDockerCLISymlink(executable);
+
+    jest.spyOn(mainEvents, 'invoke').mockImplementation(
+      () => Promise.resolve({ containerEngine: { name: ContainerEngine.CONTAINERD } }) as any,
+    );
+
+    await expect(subject.applicable()).resolves.toBeFalsy();
   });
 
   it('should pass', async() => {
