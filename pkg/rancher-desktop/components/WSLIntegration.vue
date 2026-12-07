@@ -60,17 +60,14 @@ export default defineComponent({
   computed: {
     integrationsList() {
       const results: { name: string, value: boolean, disabled: boolean, description: string }[] = [];
-      const integrations = this.integrations && typeof this.integrations === 'object' && !Array.isArray(this.integrations)
-        ? this.integrations
-        : {};
 
       for (const name of Object.keys(this.busy)) {
-        if (!(name in integrations)) {
+        if (!(name in this.integrations)) {
           delete this.busy[name];
         }
       }
 
-      for (const [name, value] of Object.entries<unknown>(integrations)) {
+      for (const [name, value] of Object.entries(this.integrations)) {
         if (typeof value === 'boolean') {
           if (value === this.busy[name]) {
             delete this.busy[name];
@@ -79,10 +76,8 @@ export default defineComponent({
             name, value, disabled: name in this.busy, description: '',
           });
         } else {
-          const description = typeof value === 'string' ? value : (value instanceof Error ? value.message : '');
-
           results.push({
-            name, value: false, disabled: true, description,
+            name, value: false, disabled: true, description: value,
           });
           delete this.busy[name];
         }

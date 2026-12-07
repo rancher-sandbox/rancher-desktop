@@ -139,30 +139,4 @@ describe('WSLIntegration.vue', () => {
 
     expect(wrapper.get('h3').text()).toBe('Enable integration with additional WSL distributions');
   });
-
-  it('handles null, undefined, and unexpected integration values gracefully', async() => {
-    const wrapper = wrap({ integrations: null });
-
-    expect(wrapper.findAll('[data-test^="item-"]')).toHaveLength(0);
-
-    await wrapper.setProps({ integrations: undefined });
-    expect(wrapper.findAll('[data-test^="item-"]')).toHaveLength(0);
-
-    await wrapper.setProps({
-      integrations: {
-        BrokenNull:   null,
-        BrokenNumber: 42,
-        BrokenError:  new Error('unexpected failure'),
-        ValidDistro:  true,
-      },
-    });
-
-    expect(wrapper.findAll('[data-test^="item-"]')).toHaveLength(4);
-    expect(wrapper.get('[data-test="item-BrokenNull"] label.checkbox-container').classes()).toContain('disabled');
-    expect(wrapper.find('[data-test="item-BrokenNull"] .checkbox-outer-container-description').exists()).toBe(false);
-    expect(wrapper.get('[data-test="item-BrokenNumber"] label.checkbox-container').classes()).toContain('disabled');
-    expect(wrapper.get('[data-test="item-BrokenError"] .checkbox-outer-container-description').text())
-      .toBe('unexpected failure');
-    expect(wrapper.get('[data-test="item-ValidDistro"] label.checkbox-container').classes()).not.toContain('disabled');
-  });
 });
