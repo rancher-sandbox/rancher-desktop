@@ -224,30 +224,30 @@ golangci-lint:
 helm:
   assets:
     - arch: amd64
-      checksum: sha256:d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+      checksum: sha256:6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
       platform: linux
-      url: https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz
+      url: https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz
     - arch: arm64
-      checksum: sha256:df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0
+      checksum: sha256:4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637
       platform: linux
-      url: https://get.helm.sh/helm-v4.3.2-linux-arm64.tar.gz
+      url: https://get.helm.sh/helm-v4.3.3-linux-arm64.tar.gz
     - arch: amd64
-      checksum: sha256:9e0068e9ae18c441d27388190ee7f53ae65eba44bfe910b40bdac44c4b51fa71
+      checksum: sha256:5507653dc84c6df03802241446486777b421737ea15cf16f5bc59db8b31244fe
       platform: darwin
-      url: https://get.helm.sh/helm-v4.3.2-darwin-amd64.tar.gz
+      url: https://get.helm.sh/helm-v4.3.3-darwin-amd64.tar.gz
     - arch: arm64
-      checksum: sha256:6f3421de3a8cc2ac578c8cfb33b8edde290dde2871bc1bab12e24f2e5caeaa90
+      checksum: sha256:f9159afca8952e25e7fd4f9b74b07cb402b11a6c38c5366f930cfd2ef27f5462
       platform: darwin
-      url: https://get.helm.sh/helm-v4.3.2-darwin-arm64.tar.gz
+      url: https://get.helm.sh/helm-v4.3.3-darwin-arm64.tar.gz
     - arch: amd64
-      checksum: sha256:03af0db72f7ba1108065365a21e2a9e581a6fdf9fd8191156373e17aab75e4dc
+      checksum: sha256:b2cba65f8ec3de4f35ce499a1ea09774568cf8bca1b61569ef52bc67c5b8f011
       platform: windows
-      url: https://get.helm.sh/helm-v4.3.2-windows-amd64.tar.gz
+      url: https://get.helm.sh/helm-v4.3.3-windows-amd64.tar.gz
     - arch: arm64
-      checksum: sha256:d409f931b42c47b68c29a7bdad79cb264cf8889eaff0033d6a168ad070005096
+      checksum: sha256:3b01de277bf3bfe2452f28ba6b95609cb5cd7f1cec4e551f33e24ff7b564c5f9
       platform: windows
-      url: https://get.helm.sh/helm-v4.3.2-windows-arm64.tar.gz
-  version: 4.3.2
+      url: https://get.helm.sh/helm-v4.3.3-windows-arm64.tar.gz
+  version: 4.3.3
 kuberlr:
   assets:
     - arch: amd64
