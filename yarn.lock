@@ -14770,7 +14770,7 @@ __metadata:
     vue: "npm:3.5.46"
     vue-3-slider-component: "npm:1.0.2"
     vue-chartjs: "npm:5.3.7"
-    vue-router: "npm:5.5.3"
+    vue-router: "npm:5.6.0"
     vue-select: "npm:3.20.4"
     vuex: "npm:4.1.0"
     webpack: "npm:5.100.2"
@@ -17258,9 +17258,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-router@npm:5.5.3":
-  version: 5.5.3
-  resolution: "vue-router@npm:5.5.3"
+"vue-router@npm:5.6.0":
+  version: 5.6.0
+  resolution: "vue-router@npm:5.6.0"
   dependencies:
     "@vue-macros/common": "npm:^3.1.4"
     "@vue/devtools-api": "npm:^8.2.1"
@@ -17279,7 +17279,7 @@ __metadata:
     unplugin: "npm:^3.7.0"
     unplugin-utils: "npm:^0.3.2"
   peerDependencies:
-    "@pinia/colada": ">=0.21.2"
+    "@pinia/colada": ^1.4.9
     "@vue/compiler-sfc": ^3.5.34 || ^3.6.0-0 || ^4.0.0
     pinia: ^3.0.4 || ^4.0.2
     vite: ^7.3.0 || ^8.0.0
@@ -17293,7 +17293,7 @@ __metadata:
       optional: true
     vite:
       optional: true
-  checksum: 10c0/381525a5ef6b082776891c7ebd2b102530dd0daf52dfc78eea13ac31d98610ca99227166113568fbb9892e7d0b90ae8adf70deb12588c55931b3b865bb3d25d2
+  checksum: 10c0/fb199ff8ecdbe8f05116ee5e5c572972d9612297c1808b2087d985ddda02cad7e3d4c7440f8baa915212b71518624e4a70a3b1fa805d02c83db9d4f328cfdc23
   languageName: node
   linkType: hard
 
