@@ -330,26 +330,26 @@ socketVMNet:
 spinCLI:
   assets:
     - arch: amd64
-      checksum: sha256:424d86ba45ab24afc4cc075490c8ceee699d1c5d4fc153eb13686b8039a3846d
+      checksum: sha256:3cdfba22f9a56dbc7e6c975b138ffc7fa9df7ff72f0775876d1a644ea8cf5987
       platform: darwin
-      url: https://github.com/spinframework/spin/releases/download/v4.3.0/spin-v4.3.0-macos-amd64.tar.gz
+      url: https://github.com/spinframework/spin/releases/download/v4.3.1/spin-v4.3.1-macos-amd64.tar.gz
     - arch: arm64
-      checksum: sha256:8ce0a759dca9756d7651f873eaba7d2bb1e0ce5ab34ea10efe5cacdd41175fed
+      checksum: sha256:eb54800bf26c5be2ea4b2638ec0dfaa9ba9d58b71f87c273cf25b56cf5b73f13
       platform: darwin
-      url: https://github.com/spinframework/spin/releases/download/v4.3.0/spin-v4.3.0-macos-aarch64.tar.gz
+      url: https://github.com/spinframework/spin/releases/download/v4.3.1/spin-v4.3.1-macos-aarch64.tar.gz
     - arch: amd64
-      checksum: sha256:25de087b1f8443e979c8de1339e412c882dcb19eb5990c7888f9d206d0fbfa44
+      checksum: sha256:924b80874945a90c4a58f57f4addf49440da87e9169cea954a44e96bdc6c8a7f
       platform: linux
-      url: https://github.com/spinframework/spin/releases/download/v4.3.0/spin-v4.3.0-static-linux-amd64.tar.gz
+      url: https://github.com/spinframework/spin/releases/download/v4.3.1/spin-v4.3.1-static-linux-amd64.tar.gz
     - arch: arm64
-      checksum: sha256:bd2205a74f70bada243839e7bdf06f55b572b19e6f799d5369d6c4071802bc94
+      checksum: sha256:d9e52bbd13f5b696692206cfe62e32e6a1dcdd9a563aa008e9d7b1c5c1ad8a68
       platform: linux
-      url: https://github.com/spinframework/spin/releases/download/v4.3.0/spin-v4.3.0-static-linux-aarch64.tar.gz
+      url: https://github.com/spinframework/spin/releases/download/v4.3.1/spin-v4.3.1-static-linux-aarch64.tar.gz
     - arch: amd64
-      checksum: sha256:025238e55332cb02da0b4836ee0a6447e1d312d00fe27530455983dd5e4a8db1
+      checksum: sha256:362f1fcc23554334c6220fbb6b8d0b96d13058896e4c5145603d120b5f866087
       platform: windows
-      url: https://github.com/spinframework/spin/releases/download/v4.3.0/spin-v4.3.0-windows-amd64.zip
-  version: 4.3.0
+      url: https://github.com/spinframework/spin/releases/download/v4.3.1/spin-v4.3.1-windows-amd64.zip
+  version: 4.3.1
 spinKubePlugin:
   assets: []
   version: 0.4.0
