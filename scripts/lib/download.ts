@@ -2,13 +2,15 @@
  * Helpers for downloading files.
  */
 
-import { execFileSync, spawnSync } from 'child_process';
+import { spawnSync } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import stream from 'stream';
 import util from 'util';
+
+import unzipper from 'unzipper';
 
 import { simpleSpawn } from '@/scripts/simple_process';
 
@@ -308,6 +310,71 @@ export async function downloadTarGZ(url: string, destPath: string, options: Arch
 }
 
 /**
+ * Throw if a directory between destDir and destPath is a symlink, because
+ * writing to destPath would follow it, and it can point outside destDir.
+ */
+async function assertNoSymlinkInPath(destDir: string, destPath: string): Promise<void> {
+  let dir = destDir;
+
+  for (const part of path.relative(destDir, path.dirname(destPath)).split(path.sep).filter(Boolean)) {
+    dir = path.join(dir, part);
+
+    const stats = await fs.promises.lstat(dir).catch(() => undefined);
+
+    if (stats?.isSymbolicLink()) {
+      throw new Error(`Refusing to extract ${ destPath }: ${ dir } is a symlink`);
+    }
+  }
+}
+
+/**
+ * Extract a zip archive into destDir, keeping symlinks and Unix file modes.
+ * The unzipper package's Extract helper drops both, and the macOS Electron
+ * bundle needs them. Replaces any file or symlink already at an entry's path.
+ */
+export async function extractZip(archive: string, destDir: string): Promise<void> {
+  // Windows hosts can't rely on an `unzip` command, since Git for Windows
+  // doesn't ship one.
+
+  const directory = await unzipper.Open.file(archive);
+
+  for (const entry of directory.files) {
+    const destPath = path.join(destDir, entry.path);
+    const relative = path.relative(destDir, destPath);
+
+    // Skip entries outside the destination directory.
+    if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
+      continue;
+    }
+
+    await assertNoSymlinkInPath(destDir, destPath);
+
+    if (entry.type === 'Directory') {
+      await fs.promises.mkdir(destPath, { recursive: true });
+      continue;
+    }
+
+    await fs.promises.mkdir(path.dirname(destPath), { recursive: true });
+    await fs.promises.rm(destPath, { force: true });
+
+    const unixMode = entry.externalFileAttributes >>> 16;
+    const isSymlink = (unixMode & fs.constants.S_IFMT) === fs.constants.S_IFLNK;
+
+    if (isSymlink) {
+      const target = (await entry.buffer()).toString('utf-8');
+
+      await fs.promises.symlink(target, destPath);
+      continue;
+    }
+
+    await stream.promises.pipeline(
+      entry.stream(),
+      fs.createWriteStream(destPath, { mode: (unixMode & 0o777) || 0o644 }),
+    );
+  }
+}
+
+/**
  * Download a zip file to a temp dir, expand,
  * and move the expected binary to the final dir
  *
@@ -339,10 +406,9 @@ export async function downloadZip(url: string, destPath: string, options: Archiv
   // holds the binary fails with EBUSY/EPERM on Windows or ETXTBSY
   // on Linux.
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), `rd-${ path.basename(destPath, '.exe') }-`));
-  const args = ['unzip', '-q', '-o', zipPath, fileToExtract, '-d', workDir];
 
   try {
-    execFileSync(args[0], args.slice(1), { stdio: 'inherit' });
+    await extractZip(zipPath, workDir);
     fs.copyFileSync(path.join(workDir, fileToExtract), destPath);
     fs.chmodSync(destPath, mode);
   } finally {
