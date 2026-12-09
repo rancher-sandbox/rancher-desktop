@@ -141,7 +141,7 @@
     "eslint-plugin-vue": "10.13.0",
     "floating-vue": "5.4.0",
     "glob": "^15.0.2",
-    "globals": "17.14.0",
+    "globals": "17.15.0",
     "jest": "30.5.2",
     "jest-environment-jsdom": "30.5.2",
     "jquery": "4.1.0",
