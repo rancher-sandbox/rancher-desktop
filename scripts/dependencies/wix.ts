@@ -12,9 +12,7 @@ import {
   GlobalDependency,
   selectAsset,
 } from '../lib/dependencies';
-import { download } from '../lib/download';
-
-import { simpleSpawn } from '@/scripts/simple_process';
+import { download, extractZip } from '../lib/download';
 
 /**
  * Wix downloads the latest build of WiX3.
@@ -40,7 +38,7 @@ export class Wix extends GlobalDependency(GitHubDependency) {
 
     await fs.promises.mkdir(wixDir, { recursive: true });
     await download(asset.url, archivePath, { expectedChecksum: asset.checksum });
-    await simpleSpawn('unzip', ['-q', '-o', archivePath, '-d', wixDir], { cwd: wixDir });
+    await extractZip(archivePath, wixDir);
   }
 
   async getAssets(version: string): Promise<DependencyAsset[]> {

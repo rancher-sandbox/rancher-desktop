@@ -13,8 +13,7 @@ import {
   selectAsset,
   VersionedDependency,
 } from '@/scripts/lib/dependencies';
-import { download } from '@/scripts/lib/download';
-import { simpleSpawn } from '@/scripts/simple_process';
+import { download, extractZip } from '@/scripts/lib/download';
 
 /** Electron names its archives with Node's platform/arch, not Go's. */
 const GO_PLATFORM: Record<'darwin' | 'linux' | 'win32', AssetPlatform> = { darwin: 'darwin', linux: 'linux', win32: 'windows' };
@@ -86,7 +85,7 @@ export class Electron extends GlobalDependency(VersionedDependency) {
     }
 
     await download(url, archivePath, { expectedChecksum });
-    await simpleSpawn('unzip', ['-q', '-o', archivePath, '-d', outPath]);
+    await extractZip(archivePath, outPath);
     await fs.promises.access(path.join(outPath, executable), fs.constants.X_OK);
     // @electron/get writes this marker file to indicate that the download is complete.
     await fs.promises.writeFile(path.join(path.dirname(outPath), 'path.txt'), executable);
