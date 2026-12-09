@@ -4,6 +4,8 @@ import path from 'path';
 
 import { DiagnosticsCategory, DiagnosticsChecker } from './types';
 
+import { ContainerEngine } from '@pkg/config/settings';
+import mainEvents from '@pkg/main/mainEvents';
 import Logging from '@pkg/utils/logging';
 import paths from '@pkg/utils/paths';
 
@@ -29,8 +31,14 @@ export class CheckerDockerCLISymlink implements DiagnosticsChecker {
   }
 
   readonly category = DiagnosticsCategory.Utilities;
-  applicable() {
-    return Promise.resolve(['darwin', 'linux'].includes(os.platform()));
+  async applicable() {
+    if (!['darwin', 'linux'].includes(os.platform())) {
+      return false;
+    }
+
+    const settings = await mainEvents.invoke('settings-fetch');
+
+    return settings.containerEngine.name === ContainerEngine.MOBY;
   }
 
   trigger?: ((checker: DiagnosticsChecker) => void) | undefined;
