@@ -15,7 +15,7 @@ require (
 	github.com/rancher-sandbox/rancher-desktop/src/go/ports v0.0.0-00010101000000-000000000000
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/sync v0.25.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	google.golang.org/protobuf v1.36.12
 	gvisor.dev/gvisor v0.0.0-20260413194555-9680d69bf798
 	k8s.io/api v0.37.3
