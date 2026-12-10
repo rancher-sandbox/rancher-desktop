@@ -159,38 +159,38 @@ dockerCompose:
 dockerProvidedCredentialHelpers:
   assets:
     - arch: amd64
-      checksum: sha256:66e48d8e318afa2cda54c2d3e51d42ee78ed06834b5b931abe4f88df640e11ae
+      checksum: sha256:ce98ac8f52c6c5b4c28a53923c71810e3d073834e3b38f0b553e6027581d6e64
       platform: linux
-      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.13/docker-credential-secretservice-v0.9.13.linux-amd64
+      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.14/docker-credential-secretservice-v0.9.14.linux-amd64
     - arch: arm64
-      checksum: sha256:3ad619667bc886e30df7d3d4d1c453cacd6b9eeda3e168749921c9c09e0013dc
+      checksum: sha256:80d3c2dbc117a44f0ef2647c345df73b67afc3acca39eb0576f65b7a384a91fc
       platform: linux
-      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.13/docker-credential-secretservice-v0.9.13.linux-arm64
+      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.14/docker-credential-secretservice-v0.9.14.linux-arm64
     - arch: amd64
-      checksum: sha256:511951c3f27b3bf4f80e50c44558ca406bbbfc048e58d8c17a088c9add1913d4
+      checksum: sha256:c41102129edc7084264a088680f74c803c6b19260437d0e75af6e3ed1b8b7afd
       platform: linux
-      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.13/docker-credential-pass-v0.9.13.linux-amd64
+      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.14/docker-credential-pass-v0.9.14.linux-amd64
     - arch: arm64
-      checksum: sha256:3d10c2a8100b8c279bd3114cf627575adf3e59acba660137ee56a171a682a44f
+      checksum: sha256:34f5dbb905c7055911ca09e8bdc36057435e382d9594ced17217644451f006c4
       platform: linux
-      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.13/docker-credential-pass-v0.9.13.linux-arm64
+      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.14/docker-credential-pass-v0.9.14.linux-arm64
     - arch: amd64
-      checksum: sha256:6609c5ca7117b2863c59470e662bd055772ec682efbc5383b87b4093ebf47a42
+      checksum: sha256:598f6cbe04457a826d02c4fa4be0a1eb83f22d4509494e1617bac6364c8d4cb6
       platform: darwin
-      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.13/docker-credential-osxkeychain-v0.9.13.darwin-amd64
+      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.14/docker-credential-osxkeychain-v0.9.14.darwin-amd64
     - arch: arm64
-      checksum: sha256:72512a79a6f1757a0b104548614dedc9de26825efcb6a4ee3e719be25578ccc2
+      checksum: sha256:477e2cfb47d738221a17c2dce777db98e80911f0fea0ea1650de0aed2f65a0cd
       platform: darwin
-      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.13/docker-credential-osxkeychain-v0.9.13.darwin-arm64
+      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.14/docker-credential-osxkeychain-v0.9.14.darwin-arm64
     - arch: amd64
-      checksum: sha256:5d22527531c4234f8a0bca7f803cb4f8a0834a6a7913042f7bc6f462f0af2ac2
+      checksum: sha256:9c775ddb9178d1b13c209faad9b851ce414d0099745f7dd557300ae54d50829f
       platform: windows
-      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.13/docker-credential-wincred-v0.9.13.windows-amd64.exe
+      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.14/docker-credential-wincred-v0.9.14.windows-amd64.exe
     - arch: arm64
-      checksum: sha256:b74a94ac8d1a92211ece2f546274f0e12cd968330b755d7e3112343047f9a705
+      checksum: sha256:2cb36ade553a7810e7aceea8021c3d92da5bad6f8fd54c46da37ffc535d0e5e3
       platform: windows
-      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.13/docker-credential-wincred-v0.9.13.windows-arm64.exe
-  version: 0.9.13
+      url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.14/docker-credential-wincred-v0.9.14.windows-arm64.exe
+  version: 0.9.14
 electron:
   assets:
     - arch: amd64
