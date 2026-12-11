@@ -237,7 +237,36 @@ jobs:
     - name: "macOS: Install prerequisites"
       if: runner.os == 'macOS'
       shell: bash
-      run: brew install --force bash coreutils
+      # A stalled brew install would otherwise hold the job until the job's
+      # own timeout.
+      timeout-minutes: 10
+      run: |
+        # Homebrew no longer publishes bottles for Intel Macs. By default,
+        # brew reads formulae from its JSON API, which serves the latest
+        # formulae, so on macos-15-intel it compiles these tools from
+        # source. HOMEBREW_NO_INSTALL_FROM_API makes brew read the local
+        # homebrew-core tap instead. Runner images ship that tap, but at a
+        # commit that changes from one image to the next. So replace it
+        # with 4851c1f (2026-08-27), which still has Intel bottles for all
+        # of these tools and their dependencies. Pin brew to release 7.0.19
+        # too, because a later release may stop loading formulae this old.
+        # HOMEBREW_NO_AUTO_UPDATE keeps brew from updating either pin.
+        export HOMEBREW_NO_INSTALL_FROM_API=1 HOMEBREW_NO_AUTO_UPDATE=1
+        brew_repo=$(brew --repository)
+        git -C "$brew_repo" fetch --quiet https://github.com/Homebrew/brew refs/tags/7.0.19:refs/tags/7.0.19
+        git -C "$brew_repo" checkout --quiet b8443ca5951c6e793802490f83ebfab3c45aa338 # 7.0.19
+        core_tap=$brew_repo/Library/Taps/homebrew/homebrew-core
+        rm -rf "$core_tap"
+        mkdir -p "$core_tap"
+        git -C "$core_tap" init --quiet
+        git -C "$core_tap" remote add origin https://github.com/Homebrew/homebrew-core
+        git -C "$core_tap" fetch --quiet --depth=1 origin 4851c1f19466880a685aafb3241e4b20328a0c72
+        git -C "$core_tap" checkout --quiet -B master FETCH_HEAD
+        brew --version
+
+        # patch-guest-iso.sh in the next step needs xorriso. Install it here,
+        # so it comes from the pinned tap too.
+        brew install --force bash coreutils xorriso
 
     - name: "macOS: Give the guest the host's TSC frequency"
       if: runner.os == 'macOS'
