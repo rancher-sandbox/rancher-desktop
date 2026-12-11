@@ -220,7 +220,7 @@ electron:
   version: 45.6.1
 golangci-lint:
   assets: []
-  version: 2.15.0
+  version: 2.16.0
 helm:
   assets:
     - arch: amd64

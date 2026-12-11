@@ -114,7 +114,6 @@ func checkLimaIsRunning(ctx context.Context, commandName string) error {
 
 	const desiredState = "Running"
 
-	//nolint:gosec // The command name is auto-detected, and the instance name is constant.
 	cmd := exec.CommandContext(ctx, commandName, "ls", lima.InstanceName, "--format", "{{.Status}}")
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
