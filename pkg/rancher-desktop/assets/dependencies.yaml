@@ -97,38 +97,38 @@ dockerBuildx:
 dockerCLI:
   assets:
     - arch: amd64
-      checksum: sha256:2bbf47158c61af20394f6d7e7adf708e4bd668a2770dbe3166713ccda78ee575
+      checksum: sha256:49418b9d9e9f017ff3ade4e180f07d10b3b11f316853f8b2e0a77b53853ff545
       platform: linux
-      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.1/docker-linux-amd64
+      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.2/docker-linux-amd64
     - arch: arm64
-      checksum: sha256:0e0e5f0ed46fb2304da8040850887a51bda26370e4b984643be243997fbc846d
+      checksum: sha256:ea30fa808e8be7d8cd816417e0abd828b25eb7b072308b8810bf695622877595
       platform: linux
-      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.1/docker-linux-arm64
+      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.2/docker-linux-arm64
     - arch: amd64
-      checksum: sha256:7fad0776857466092c5d3874f61d1f1cbd0b1790c10b36ba1228316542867f1f
+      checksum: sha256:1644e842a37c3509f70ac5396908662b7fc7fc58fac3e2337c73df54938c01ca
       platform: wsl
-      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.1/docker-wsl-amd64
+      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.2/docker-wsl-amd64
     - arch: arm64
-      checksum: sha256:ce73e2898a3f3db24080d0bd56036fcceaeac0d18fd20c276ff0642ba7d7d705
+      checksum: sha256:5367c08bdf593cffd45866a5e82d44b6a3b50b1a5007ddb5ae1e9c830effa51b
       platform: wsl
-      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.1/docker-wsl-arm64
+      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.2/docker-wsl-arm64
     - arch: amd64
-      checksum: sha256:757723ff053d3f249396993e6aa79c9269d06d42564c58f606dd216e0e261032
+      checksum: sha256:5eb167b0fece2c0e6ae09e6cddcfa61953ce580753ffc588db3af88f2b229321
       platform: darwin
-      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.1/docker-darwin-amd64
+      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.2/docker-darwin-amd64
     - arch: arm64
-      checksum: sha256:c75c90d0c5d9a338b4b8c081824cfd64aa3fa53a89cfb00ba7948d55a04ebd04
+      checksum: sha256:1bbbb40a1668cc6b47fa069b8b03d56aa65c5c7fecec3bc5333303139f156a8d
       platform: darwin
-      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.1/docker-darwin-arm64
+      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.2/docker-darwin-arm64
     - arch: amd64
-      checksum: sha256:c18cbf57cd80a74d4f54941f9cdfcba1623e95a2cf688eee853ca6bc11f11da7
+      checksum: sha256:0d61748d1f7be9616472ec02c78e8fae170859fbbafa4ca7ffeb801899f1a2e6
       platform: windows
-      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.1/docker-windows-amd64.exe
+      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.2/docker-windows-amd64.exe
     - arch: arm64
-      checksum: sha256:ae78db52eff4b87ce891da8c38a5effdfcf70175ceaec24f05366d580f8edfdc
+      checksum: sha256:2dcf9b285d15a9b76ed17ed238f6aaa170cf42eb3d248e6f92907bea613e6897
       platform: windows
-      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.1/docker-windows-arm64.exe
-  version: 29.10.1
+      url: https://github.com/rancher-sandbox/rancher-desktop-docker-cli/releases/download/v29.10.2/docker-windows-arm64.exe
+  version: 29.10.2
 dockerCompose:
   assets:
     - arch: amd64
