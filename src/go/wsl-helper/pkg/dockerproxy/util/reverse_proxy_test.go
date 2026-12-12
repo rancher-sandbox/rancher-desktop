@@ -248,3 +248,32 @@ func TestReverseProxyAbortsTruncatedResponse(t *testing.T) {
 	assert.Equal(t, "hello", string(body))
 	assert.Contains(t, logs.String(), "failed to stream the response body to the client")
 }
+
+func TestReverseProxyRelaysFinalResponseToExpectContinue(t *testing.T) {
+	front, _, logs := newTestRelay(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := io.ReadAll(r.Body); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, "created")
+	}))
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, front.URL+"/v1.56/containers/create", strings.NewReader("{}"))
+	if !assert.NoError(t, err) {
+		return
+	}
+	req.Header.Set("Expect", "100-continue")
+	client := &http.Client{Transport: &http.Transport{ExpectContinueTimeout: time.Second}}
+	t.Cleanup(client.CloseIdleConnections)
+	resp, err := client.Do(req)
+	if !assert.NoError(t, err) {
+		return
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	assert.NoError(t, err)
+	assert.Equal(t, http.StatusCreated, resp.StatusCode)
+	assert.Equal(t, "created", string(body))
+	assert.Empty(t, logs.String())
+}

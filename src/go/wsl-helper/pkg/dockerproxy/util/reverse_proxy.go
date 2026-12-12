@@ -129,9 +129,20 @@ func (proxy *ReverseProxy) forwardRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Read the response from the backend
+	// Read the response from the backend. Skip interim 1xx responses other
+	// than 101, such as the 100 Continue that dockerd sends when the
+	// request has `Expect: 100-continue`. The client doesn't need dockerd's,
+	// because net/http's server sent it a 100 Continue when the relay first
+	// read the request body, in Director or in Write.
 	bufferedReader := bufio.NewReader(backendConn)
-	backendResponse, err := http.ReadResponse(bufferedReader, newReq)
+	var backendResponse *http.Response
+	for {
+		backendResponse, err = http.ReadResponse(bufferedReader, newReq)
+		if err != nil || backendResponse.StatusCode >= http.StatusOK ||
+			backendResponse.StatusCode == http.StatusSwitchingProtocols {
+			break
+		}
+	}
 	if err != nil {
 		proxy.sendError(w, "failed to read the response from the backend: "+err.Error(), http.StatusBadGateway)
 		return
