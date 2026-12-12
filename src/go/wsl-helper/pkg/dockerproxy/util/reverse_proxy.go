@@ -18,16 +18,16 @@ const (
 	flushInterval = 100 * time.Millisecond
 )
 
-// ReverseProxy is a custom reverse proxy specifically designed for Rancher Desktop's
-// Docker API communication. Unlike the standard library's ReverseProxy, this
-// implementation provides explicit support for half-close connections and
-// HTTP protocol upgrades required by the Docker API.
+// ReverseProxy relays Docker API requests to dockerd, including the upgraded
+// connections that attach, exec and build use. On an upgraded connection it
+// passes a half-close from either side through to the other. If the client
+// sends data before the proxy hijacks the connection, the proxy forwards
+// that data to dockerd too.
 //
-// Key design features:
-// - Handles HTTP protocol upgrades (WebSocket-like connections)
-// - Supports half-close TCP connections
-// - Provides hooks for request/response modification
-// - Designed for specific Docker API interaction requirements
+// httputil.ReverseProxy has relayed upgrades since Go 1.12 and half-closes
+// since Go 1.25. But it drops that early data, because it copies only from
+// the connection that Hijack returns, and never from the bufio.Reader
+// returned with it.
 type ReverseProxy struct {
 	// Dial provides a custom connection establishment method
 	Dial func(network, addr string) (net.Conn, error)
