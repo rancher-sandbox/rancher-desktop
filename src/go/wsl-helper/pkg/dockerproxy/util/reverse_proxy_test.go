@@ -17,8 +17,10 @@ limitations under the License.
 package util
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log"
 	"net"
@@ -276,4 +278,141 @@ func TestReverseProxyRelaysFinalResponseToExpectContinue(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, resp.StatusCode)
 	assert.Equal(t, "created", string(body))
 	assert.Empty(t, logs.String())
+}
+
+func TestReverseProxyClosesStreamWhenClientLeaves(t *testing.T) {
+	backendDone := make(chan error, 1)
+	front, _, logs := newTestRelay(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		select {
+		case <-r.Context().Done():
+			backendDone <- nil
+		case <-time.After(5 * time.Second):
+			backendDone <- errors.New("backend request context still live")
+		}
+	}))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, front.URL+"/v1.56/events", nil)
+	if !assert.NoError(t, err) {
+		return
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if !assert.NoError(t, err) {
+		return
+	}
+	defer resp.Body.Close()
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	cancel()
+
+	select {
+	case err := <-backendDone:
+		assert.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("backend handler did not return")
+	}
+	// Wait for the relay's handler to return before checking its log.
+	front.Close()
+	assert.Empty(t, logs.String())
+}
+
+// TestReverseProxyUpgrade covers the relay's 101 Switching Protocols path.
+func TestReverseProxyUpgrade(t *testing.T) {
+	const upgradeRequest = "POST /v1.56/containers/x/attach?stdin=1&stream=1 HTTP/1.1\r\n" +
+		"Host: api.moby.localhost\r\nConnection: Upgrade\r\nUpgrade: tcp\r\n\r\n"
+
+	// relay starts a backend that hijacks, sends a 101 and hands the
+	// upgraded stream to serve. A raw client sends the upgrade request
+	// followed by early, reads the relayed 101 headers and calls
+	// afterUpgrade. relay returns what the client reads after that.
+	// With halfCloseFirst, the client half-closes right after sending the
+	// request, and the backend sends the 101 only once net/http has
+	// cancelled the request context. The proxy dials without that context,
+	// so that the cancellation can't fail the dial.
+	relay := func(t *testing.T, early string, halfCloseFirst bool, serve func(conn net.Conn, r io.Reader), afterUpgrade func(conn *net.TCPConn)) string {
+		t.Helper()
+		cancelled := make(chan struct{})
+		front, proxy, logs := newTestRelay(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if halfCloseFirst {
+				select {
+				case <-cancelled:
+				case <-time.After(2 * time.Second):
+					t.Error("net/http never cancelled the request context")
+					return
+				}
+			}
+			conn, brw, err := http.NewResponseController(w).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer conn.Close()
+			assert.NoError(t, conn.SetDeadline(time.Now().Add(2*time.Second)))
+			_, _ = io.WriteString(conn, "HTTP/1.1 101 UPGRADED\r\nConnection: Upgrade\r\nUpgrade: tcp\r\n\r\n")
+			serve(conn, brw)
+		}))
+		if halfCloseFirst {
+			dial := proxy.DialContext
+			proxy.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+				context.AfterFunc(ctx, func() { close(cancelled) })
+				return dial(context.WithoutCancel(ctx), network, addr)
+			}
+		}
+		conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", front.Listener.Addr().String())
+		if !assert.NoError(t, err) {
+			return ""
+		}
+		defer conn.Close()
+		assert.NoError(t, conn.SetDeadline(time.Now().Add(2*time.Second)))
+		_, err = io.WriteString(conn, upgradeRequest+early)
+		assert.NoError(t, err)
+		if halfCloseFirst {
+			assert.NoError(t, conn.(*net.TCPConn).CloseWrite())
+		}
+		reader := bufio.NewReader(conn)
+		status, err := reader.ReadString('\n')
+		assert.NoError(t, err)
+		assert.True(t, strings.HasPrefix(status, "HTTP/1.1 101 "), "status: %q", status)
+		for line := status; err == nil && line != "\r\n"; {
+			line, err = reader.ReadString('\n')
+		}
+		assert.NoError(t, err)
+		afterUpgrade(conn.(*net.TCPConn))
+		out, err := io.ReadAll(reader)
+		assert.NoError(t, err)
+		assert.Empty(t, logs.String())
+		return string(out)
+	}
+
+	t.Run("half-close after 101", func(t *testing.T) {
+		out := relay(t, "", false, func(conn net.Conn, r io.Reader) {
+			_, err := io.ReadAll(r)
+			assert.NoError(t, err)
+			_, _ = io.WriteString(conn, "output")
+		}, func(conn *net.TCPConn) {
+			assert.NoError(t, conn.CloseWrite())
+		})
+		assert.Equal(t, "output", out)
+	})
+
+	t.Run("data before 101", func(t *testing.T) {
+		out := relay(t, "early", false, func(conn net.Conn, r io.Reader) {
+			got := make([]byte, len("early"))
+			_, err := io.ReadFull(r, got)
+			assert.NoError(t, err)
+			_, _ = io.WriteString(conn, "got:"+string(got))
+		}, func(*net.TCPConn) {})
+		assert.Equal(t, "got:early", out)
+	})
+
+	t.Run("half-close before 101", func(t *testing.T) {
+		out := relay(t, "", true, func(conn net.Conn, r io.Reader) {
+			_, err := io.ReadAll(r)
+			assert.NoError(t, err)
+			_, _ = io.WriteString(conn, "output")
+		}, func(*net.TCPConn) {})
+		assert.Equal(t, "output", out)
+	})
 }

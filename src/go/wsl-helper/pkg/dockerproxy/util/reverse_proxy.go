@@ -184,6 +184,16 @@ func (proxy *ReverseProxy) forwardRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// Close the connection to dockerd once the client goes away. Otherwise
+	// the relay keeps reading a stream such as `docker logs -f` until dockerd
+	// ends it. net/http also cancels ctx when a client only half-closes,
+	// because it can't tell that from the client leaving. So a client that
+	// half-closes loses the rest of the response. Upgraded connections are
+	// exempt, because an attach or exec client may half-close before the
+	// proxy hijacks its connection, and it still needs the output.
+	stop := context.AfterFunc(ctx, func() { backendConn.Close() })
+	defer stop()
+
 	// Stream the response body back to the client
 	// flushedWriter is a critical component for supporting
 	// long-running, streaming connections like "docker log -f"
