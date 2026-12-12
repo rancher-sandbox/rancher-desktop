@@ -17,8 +17,10 @@ limitations under the License.
 package util
 
 import (
+	"bytes"
 	"context"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -97,7 +99,7 @@ func TestReverseProxyForwardsContentLength(t *testing.T) {
 		body string
 	}
 	got := make(chan forwarded, 1)
-	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	front, proxy, _ := newTestRelay(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -111,21 +113,13 @@ func TestReverseProxyForwardsContentLength(t *testing.T) {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
-	t.Cleanup(backend.Close)
 
 	var director func(*http.Request)
-	proxy := &ReverseProxy{
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "tcp", backend.Listener.Addr().String())
-		},
-		Director: func(req *http.Request) {
-			if director != nil {
-				director(req)
-			}
-		},
+	proxy.Director = func(req *http.Request) {
+		if director != nil {
+			director(req)
+		}
 	}
-	front := httptest.NewServer(proxy)
-	t.Cleanup(front.Close)
 
 	post := func(t *testing.T, body io.Reader) forwarded {
 		t.Helper()
@@ -190,4 +184,67 @@ func TestReverseProxyForwardsContentLength(t *testing.T) {
 		assert.Empty(t, seen.te)
 		assert.Equal(t, rewritten, seen.body)
 	})
+}
+
+// lockedBuffer collects the proxy's log output; the proxy writes it from
+// server goroutines while the test reads it.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// newTestRelay starts a server running backend, and a front server that
+// relays to it through a ReverseProxy. The proxy logs to the returned buffer.
+func newTestRelay(t *testing.T, backend http.Handler) (*httptest.Server, *ReverseProxy, *lockedBuffer) {
+	t.Helper()
+	backendServer := httptest.NewServer(backend)
+	t.Cleanup(backendServer.Close)
+	logs := &lockedBuffer{}
+	proxy := &ReverseProxy{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "tcp", backendServer.Listener.Addr().String())
+		},
+		ErrorLog: log.New(logs, "", 0),
+	}
+	front := httptest.NewServer(proxy)
+	t.Cleanup(front.Close)
+	return front, proxy, logs
+}
+
+func TestReverseProxyAbortsTruncatedResponse(t *testing.T) {
+	front, _, logs := newTestRelay(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, _, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.Close()
+		_, _ = io.WriteString(conn, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n")
+	}))
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, front.URL+"/v1.56/images/get", nil)
+	if !assert.NoError(t, err) {
+		return
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if !assert.NoError(t, err) {
+		return
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	assert.ErrorIs(t, err, io.ErrUnexpectedEOF)
+	assert.Equal(t, "hello", string(body))
+	assert.Contains(t, logs.String(), "failed to stream the response body to the client")
 }

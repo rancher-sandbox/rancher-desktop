@@ -50,6 +50,11 @@ type ReverseProxy struct {
 
 // ServeHTTP implements the http.Handler interface, routing incoming
 // HTTP requests through the custom reverse proxy
+//
+// When ServeHTTP can't relay the whole response body, as when dockerd
+// cuts the response short, it aborts the response by panicking with
+// http.ErrAbortHandler. So it must run under net/http's server, which
+// recovers that panic.
 func (proxy ReverseProxy) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	proxy.forwardRequest(rw, r)
 }
@@ -175,7 +180,17 @@ func (proxy *ReverseProxy) forwardRequest(w http.ResponseWriter, r *http.Request
 	_, err = io.Copy(fw, backendResponse.Body)
 	fw.stopFlushing()
 	if err != nil {
-		proxy.logf("failed to stream the response body to the client: %v", err)
+		// Abort the response, so that the client gets an error and not a
+		// truncated body that looks complete. Flush first, because net/http
+		// drops whatever is still buffered when a handler aborts, and the
+		// client should get the bytes copied before the error. Once the client
+		// has gone, ctx is done and the copy error is expected, so the relay
+		// doesn't log it.
+		flusher.Flush()
+		if ctx.Err() == nil {
+			proxy.logf("failed to stream the response body to the client: %v", err)
+		}
+		panic(http.ErrAbortHandler)
 	}
 }
 
