@@ -104,6 +104,11 @@ func (proxy *ReverseProxy) forwardRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 	newReq.Header = r.Header
+	// NewRequestWithContext only sets ContentLength for in-memory readers.
+	// A server body stays at 0, so Write sends Transfer-Encoding: chunked
+	// and dockerd sees ContentLength -1. Copy the inbound length first;
+	// Director may replace the body and set its own length afterwards.
+	newReq.ContentLength = r.ContentLength
 
 	// Director function
 	// Allows complete customization of the outgoing request
