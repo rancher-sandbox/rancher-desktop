@@ -7439,12 +7439,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"chart.js@npm:4.6.2":
-  version: 4.6.2
-  resolution: "chart.js@npm:4.6.2"
+"chart.js@npm:4.6.3":
+  version: 4.6.3
+  resolution: "chart.js@npm:4.6.3"
   dependencies:
     "@kurkle/color": "npm:^0.6.6"
-  checksum: 10c0/ec73e734cfaa043c5f4511c77ce3056f624e307be922c0e8919e0be7c8cc636c76049c746f166ecb4dc1b0331b448e0e46e52e76f6bbe6fd55c8942725d5db91
+  checksum: 10c0/b2e533a447c8b52a524da6b04277834297115f621314dee5552f73227e397218723de84bfca721fbb7cf7e7b9f4925b52be0314fe4dd5934ebd4adbad94c0b0f
   languageName: node
   linkType: hard
 
@@ -14833,7 +14833,7 @@ __metadata:
     babel-core: "npm:7.0.0-bridge.0"
     babel-jest: "npm:30.5.2"
     babel-loader: "npm:10.1.1"
-    chart.js: "npm:4.6.2"
+    chart.js: "npm:4.6.3"
     cookie-universal: "npm:2.2.2"
     cross-env: "npm:10.1.0"
     cross-spawn: "npm:8.0.0"
