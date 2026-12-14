@@ -189,7 +189,7 @@ export class ExtensionImpl implements Extension {
     const prefix = `Disallowing install of ${ image }:`;
 
     if (!desired) {
-      throw new ExtensionErrorImpl(code, `${ prefix } Invalid image reference`);
+      throw new ExtensionErrorImpl(ExtensionErrorCode.INVALID_IMAGE_REFERENCE, `${ prefix } Invalid image reference`);
     }
     if (!allowedImages) {
       return;
@@ -254,10 +254,10 @@ export class ExtensionImpl implements Extension {
   }
 
   async install(allowedImages: readonly string[] | undefined): Promise<boolean> {
-    const metadata = await this.metadata;
-
     ExtensionImpl.checkInstallAllowed(allowedImages, this.image);
     console.debug(`Image ${ this.image } is allowed to install: ${ allowedImages }`);
+
+    const metadata = await this.metadata;
 
     await fs.promises.mkdir(this.dir, { recursive: true });
     try {
