@@ -207,11 +207,13 @@ export class NerdctlClient implements ContainerEngineClient {
       // Compute the list of all files to archive, but only including things
       // that (after resolving symlinks) point into the mount.
       // This means that absolute links to /proc etc. are skipped.
+      // The scripts take file names and paths as positional parameters, so
+      // a quote or space in a file name can't break them.
       await this.vm.execCommand({ root: true, cwd: sourceDir },
         '/usr/bin/find', '-L', sourceName, '-xdev',
         '-type', 'f', // After resolving symlinks, the target is a regular file
-        '-exec', '/bin/sh', '-c', `readlink -f {} | grep -q '${ imageDir }'`, ';',
-        '-exec', '/bin/sh', '-c', `echo '{}' >> ${ fileList }`, ';');
+        '-exec', '/bin/sh', '-c', 'case "$(readlink -f "$1")" in "$(readlink -f "$2")"/*) ;; *) exit 1 ;; esac', 'sh', '{}', imageDir, ';',
+        '-exec', '/bin/sh', '-c', 'printf "%s\\n" "$1" >> "$2"', 'sh', '{}', fileList, ';');
 
       const args = [
         '--create', '--gzip', '--file', archive, '--directory', sourceDir,

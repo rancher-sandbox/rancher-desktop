@@ -212,6 +212,7 @@ encoded_id() { # variant
 
 @test 'ui - check files' {
     assert_file_exist "$PATH_EXTENSIONS/$(encoded_id ui)/ui/dashboard-tab/ui/index.html"
+    assert_file_exist "$PATH_EXTENSIONS/$(encoded_id ui)/ui/dashboard-tab/ui/single'quote.html"
 }
 
 @test 'ui - uninstall' {
