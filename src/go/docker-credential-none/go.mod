@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/docker/cli v29.10.2+incompatible
-	github.com/docker/docker-credential-helpers v0.9.13
+	github.com/docker/docker-credential-helpers v0.9.14
 )
 
 require (
