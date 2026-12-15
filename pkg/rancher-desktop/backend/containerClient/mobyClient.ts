@@ -153,8 +153,8 @@ export class MobyClient implements ContainerEngineClient {
         const wslArchive = (await this.vm.execCommand({ capture: true }, '/bin/wslpath', '-u', archive)).trim();
 
         await this.vm.execCommand(
-          '/bin/sh', '-c',
-          `/usr/bin/docker cp '${ container }:${ sourcePath }' - > '${ wslArchive }'`);
+          '/bin/sh', '-c', '/usr/bin/docker cp "$1" - > "$2"',
+          'sh', `${ container }:${ sourcePath }`, wslArchive);
         if (sourcePath.endsWith('/')) {
           await this.extractArchive(archive, destinationPath, sourcePath);
         } else {
