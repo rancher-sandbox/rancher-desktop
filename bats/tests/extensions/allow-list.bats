@@ -93,11 +93,11 @@ check_extension_installed() { # refute, name
 }
 
 @test 'the allow list refuses an extension before reading its image' {
-    # This image doesn't exist anywhere. If Rancher Desktop read its metadata
-    # before checking the allow list, the install would fail with "has invalid
-    # extension metadata" instead.
+    # The .invalid domain never resolves, so no registry can serve this image.
+    # If Rancher Desktop read its metadata before checking the allow list, the
+    # install would fail with "has invalid extension metadata" instead.
     write_allow_list '["rd/extension/basic"]'
-    run rdctl extension install rd/extension/missing:1.0
+    run rdctl extension install example.invalid/rd/extension/missing:1.0
     assert_failure
     assert_output --partial 'is not an allowed extension'
 }
