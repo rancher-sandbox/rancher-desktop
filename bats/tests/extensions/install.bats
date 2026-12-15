@@ -144,6 +144,23 @@ encoded_id() { # variant
     assert_dir_not_exist "$PATH_EXTENSIONS/$(encoded_id missing-icon-file)"
 }
 
+@test 'vm-file - attempt to install' {
+    # On containerd, Rancher Desktop reads metadata.json from the image's mount
+    # in the VM, where a symlink could reach a VM file. The test writes valid
+    # metadata to a VM file, and the image links its metadata.json to it, so
+    # the install succeeds only if Rancher Desktop follows the link out of the
+    # image.
+    rdsudo tee /tmp/rd-bats-vm-file.json <"${TESTDATA_DIR}basic.json" >/dev/null
+    ctrctl build \
+        --tag "$(id vm-file)" \
+        --file "${TESTDATA_DIR_HOST}vm-file.Dockerfile" \
+        "${TESTDATA_DIR_HOST}"
+    run rdctl extension install "$(id vm-file)"
+    assert_failure
+    assert_output --partial "has invalid extension metadata"
+    assert_dir_not_exist "${PATH_EXTENSIONS}/$(encoded_id vm-file)"
+}
+
 @test 'host-binaries - install' {
     assert_dir_not_exist "$PATH_EXTENSIONS/$(encoded_id host-binaries)"
     run rdctl extension install "$(id host-binaries)"

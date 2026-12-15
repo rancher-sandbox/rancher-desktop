@@ -134,6 +134,26 @@ describe('NerdctlClient paths outside the image', () => {
     expect(cleanup).toHaveBeenCalled();
   });
 
+  it.each([
+    ['/etc/shadow', false],
+    ['/mnt/image/real/compose.yaml', true],
+  ])('readFile should only read a symlink target inside the image (%s)', async(target, allowed) => {
+    executor.execCommand.mockResolvedValue(`/mnt/image\n${ target }\n`);
+    executor.readFile.mockResolvedValue('contents');
+    const result = subject.readFile('image', 'compose.yaml');
+
+    if (allowed) {
+      await expect(result).resolves.toEqual('contents');
+      expect(executor.execCommand).toHaveBeenCalledWith({ root: true, capture: true },
+        '/bin/sh', '-c', 'readlink -f "$1" && readlink -f "$2" && [ -f "$2" ]', 'sh', '/mnt/image', '/mnt/image/compose.yaml');
+      expect(executor.readFile).toHaveBeenCalledWith(target, { encoding: 'utf-8' });
+    } else {
+      await expect(result).rejects.toThrow('compose.yaml is not in the image');
+      expect(executor.readFile).not.toHaveBeenCalled();
+    }
+    expect(cleanup).toHaveBeenCalled();
+  });
+
   it('copyFile should reject a path outside the image', async() => {
     await expect(subject.copyFile('image', '../../etc/x', '/nonexistent')).rejects.toThrow('../../etc/x is not in the image');
     expect(executor.execCommand).not.toHaveBeenCalled();

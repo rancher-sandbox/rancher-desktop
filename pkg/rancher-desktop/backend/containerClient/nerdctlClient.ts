@@ -181,9 +181,20 @@ export class NerdctlClient implements ContainerEngineClient {
       if (!isPathInside(workdir, fullPath, path.posix)) {
         throw new Error(`Error reading file: ${ filePath } is not in the image`);
       }
+      // A symlink in the image resolves in the VM's filesystem, so an absolute
+      // link, or a relative one with enough `../`, can point outside the
+      // mount. Resolve the path in the VM and check it again. It must also be
+      // a regular file, since reading a device node in the image reads the
+      // VM's device, and reading a FIFO waits forever for a writer.
+      const resolved = (await this.vm.execCommand({ root: true, capture: true },
+        '/bin/sh', '-c', 'readlink -f "$1" && readlink -f "$2" && [ -f "$2" ]', 'sh', workdir, fullPath)).trim().split('\n');
+
+      if (resolved.length !== 2 || !isPathInside(resolved[0], resolved[1], path.posix)) {
+        throw new Error(`Error reading file: ${ filePath } is not in the image`);
+      }
       // The await here is needed to ensure we read the result before running
       // any cleanups
-      return await this.vm.readFile(fullPath, { encoding });
+      return await this.vm.readFile(resolved[1], { encoding });
     } finally {
       await this.runCleanups(cleanups);
     }
