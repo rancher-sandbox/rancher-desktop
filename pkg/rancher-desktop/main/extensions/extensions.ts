@@ -16,6 +16,7 @@ import mainEvents from '@pkg/main/mainEvents';
 import { spawnFile } from '@pkg/utils/childProcess';
 import { parseImageReference } from '@pkg/utils/dockerUtils';
 import Logging from '@pkg/utils/logging';
+import { isPathInside } from '@pkg/utils/pathContainment';
 import paths from '@pkg/utils/paths';
 import { defined } from '@pkg/utils/typeUtils';
 
@@ -246,7 +247,7 @@ export class ExtensionImpl implements Extension {
     const binDir = path.join(this.dir, 'bin');
     const scriptPath = path.normalize(path.resolve(binDir, scriptName));
 
-    if (/^\.+[/\\]/.test(path.relative(binDir, scriptPath))) {
+    if (!isPathInside(binDir, scriptPath)) {
       throw new Error(`${ description } script for ${ this.id } (${ scriptName }) not inside binaries directory`);
     }
 
@@ -337,6 +338,11 @@ export class ExtensionImpl implements Extension {
 
     const uiDir = path.join(workDir, 'ui');
 
+    for (const name of Object.keys(metadata.ui)) {
+      if (/[/\\]/.test(name) || name === '.' || name === '..') {
+        throw new ExtensionErrorImpl(ExtensionErrorCode.INVALID_METADATA, `Invalid UI name ${ name }`);
+      }
+    }
     await fs.promises.mkdir(uiDir, { recursive: true });
     await Promise.all(Object.entries(metadata.ui).map(async([name, data]) => {
       try {

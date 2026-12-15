@@ -113,3 +113,30 @@ describe.each(['nerdctl', 'moby'] as const)('%s', (clientName) => {
     });
   });
 });
+
+describe('NerdctlClient paths outside the image', () => {
+  const executor = { readFile: jest.fn<() => Promise<string>>(), execCommand: jest.fn<() => Promise<string>>() };
+  const cleanup = jest.fn(() => Promise.resolve());
+  let subject: InstanceType<typeof NerdctlClient>;
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    executor.readFile.mockRejectedValue(new Error('unexpected readFile'));
+    executor.execCommand.mockRejectedValue(new Error('unexpected execCommand'));
+    cleanup.mockResolvedValue();
+    subject = new NerdctlClient(executor as any);
+    jest.spyOn(subject as any, 'mountImage').mockResolvedValue(['/mnt/image', [cleanup]]);
+  });
+
+  it('readFile should reject a path outside the image', async() => {
+    await expect(subject.readFile('image', '../../etc/x')).rejects.toThrow('../../etc/x is not in the image');
+    expect(executor.readFile).not.toHaveBeenCalled();
+    expect(cleanup).toHaveBeenCalled();
+  });
+
+  it('copyFile should reject a path outside the image', async() => {
+    await expect(subject.copyFile('image', '../../etc/x', '/nonexistent')).rejects.toThrow('../../etc/x is not in the image');
+    expect(executor.execCommand).not.toHaveBeenCalled();
+    expect(cleanup).toHaveBeenCalled();
+  });
+});

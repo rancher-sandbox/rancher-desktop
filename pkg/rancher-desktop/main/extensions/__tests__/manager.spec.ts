@@ -1,8 +1,13 @@
+import childProcess from 'child_process';
+
 import { jest } from '@jest/globals';
 
 import mockModules from '@pkg/utils/testUtils/mockModules';
 
-mockModules({ electron: undefined });
+const modules = mockModules({
+  electron:      undefined,
+  child_process: { ...childProcess, spawn: jest.fn() },
+});
 
 const { ExtensionManagerImpl } = await import('../manager');
 
@@ -40,6 +45,19 @@ describe('ExtensionManagerImpl', () => {
       } else {
         await expect(subject['findBestVersion']('')).resolves.toMatch(expected);
       }
+    });
+  });
+
+  describe('spawnHost', () => {
+    it('should reject a command outside the binaries directory', async() => {
+      const subject = new ExtensionManagerImpl({} as any, false);
+
+      jest.spyOn(subject as any, 'getExtensionIdFromEvent').mockReturnValue('ext');
+      jest.spyOn(subject, 'getExtension').mockResolvedValue({ dir: '/extensions/ext' } as any);
+
+      await expect(subject['spawnHost']({} as any, { command: ['../../does-not-exist'] } as any))
+        .rejects.toThrow('Command ../../does-not-exist for ext is not inside binaries directory');
+      expect(modules.child_process.spawn).not.toHaveBeenCalled();
     });
   });
 });

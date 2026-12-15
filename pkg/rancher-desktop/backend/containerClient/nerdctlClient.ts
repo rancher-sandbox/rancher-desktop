@@ -18,6 +18,7 @@ import dockerRegistry from '@pkg/backend/containerClient/registry';
 import { spawn, spawnFile } from '@pkg/utils/childProcess';
 import { parseImageReference } from '@pkg/utils/dockerUtils';
 import Logging, { Log } from '@pkg/utils/logging';
+import { isPathInside } from '@pkg/utils/pathContainment';
 import { executable } from '@pkg/utils/resources';
 import { tarStreamFinished } from '@pkg/utils/tarStream';
 import { defined } from '@pkg/utils/typeUtils';
@@ -175,9 +176,14 @@ export class NerdctlClient implements ContainerEngineClient {
     const [workdir, cleanups] = await this.mountImage(imageID, options?.namespace);
 
     try {
+      const fullPath = path.posix.join(workdir, filePath);
+
+      if (!isPathInside(workdir, fullPath, path.posix)) {
+        throw new Error(`Error reading file: ${ filePath } is not in the image`);
+      }
       // The await here is needed to ensure we read the result before running
       // any cleanups
-      return await this.vm.readFile(path.posix.join(workdir, filePath), { encoding });
+      return await this.vm.readFile(fullPath, { encoding });
     } finally {
       await this.runCleanups(cleanups);
     }
@@ -189,12 +195,6 @@ export class NerdctlClient implements ContainerEngineClient {
     const [imageDir, cleanups] = await this.mountImage(imageID, options?.namespace);
 
     try {
-      // Archive the file(s) into the VM
-      const workDir = (await this.execCommandWithRetries({ capture: true }, '/bin/mktemp', '-d', '-t', 'rd-nerdctl-cp-XXXXXX')).trim();
-      const archive = path.posix.join(workDir, 'archive.tgz');
-      const fileList = path.posix.join(workDir, 'files.txt');
-
-      cleanups.push(() => this.vm.execCommand('/bin/rm', '-rf', workDir));
       let sourceName: string, sourceDir: string;
 
       if (sourcePath.endsWith('/')) {
@@ -204,6 +204,16 @@ export class NerdctlClient implements ContainerEngineClient {
         sourceName = path.posix.basename(sourcePath);
         sourceDir = path.posix.join(imageDir, path.posix.dirname(sourcePath));
       }
+      if (!isPathInside(imageDir, path.posix.join(sourceDir, sourceName), path.posix)) {
+        throw new Error(`Error copying file: ${ sourcePath } is not in the image`);
+      }
+
+      // Archive the file(s) into the VM
+      const workDir = (await this.execCommandWithRetries({ capture: true }, '/bin/mktemp', '-d', '-t', 'rd-nerdctl-cp-XXXXXX')).trim();
+      const archive = path.posix.join(workDir, 'archive.tgz');
+      const fileList = path.posix.join(workDir, 'files.txt');
+
+      cleanups.push(() => this.vm.execCommand('/bin/rm', '-rf', workDir));
       // Compute the list of all files to archive, but only including things
       // that (after resolving symlinks) point into the mount.
       // This means that absolute links to /proc etc. are skipped.

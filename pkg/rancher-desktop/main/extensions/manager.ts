@@ -20,6 +20,7 @@ import mainEvents from '@pkg/main/mainEvents';
 import type { IpcMainEvents, IpcMainInvokeEvents, IpcRendererEvents } from '@pkg/typings/electron-ipc';
 import { parseImageReference } from '@pkg/utils/dockerUtils';
 import Logging from '@pkg/utils/logging';
+import { isPathInside } from '@pkg/utils/pathContainment';
 import paths from '@pkg/utils/paths';
 import { executable } from '@pkg/utils/resources';
 import { RecursiveReadonly } from '@pkg/utils/typeUtils';
@@ -474,7 +475,12 @@ export class ExtensionManagerImpl implements ExtensionManager {
     finalOptions.env = _.merge({}, process.env, finalOptions.env);
     finalOptions.env.PATH = finalOptions.env.PATH + path.delimiter + binDir;
 
-    command[0] = path.join(extension.dir, 'bin', command[0]);
+    const extensionBinDir = path.join(extension.dir, 'bin');
+
+    command[0] = path.join(extensionBinDir, command[0]);
+    if (!isPathInside(extensionBinDir, command[0])) {
+      throw new Error(`Command ${ options.command[0] } for ${ extensionId } is not inside binaries directory`);
+    }
     if (process.platform === 'win32') {
       // Use wsl-helper to launch the executable
       command.unshift(executable('wsl-helper'), 'process', 'spawn', `--parent=${ process.pid }`, '--');

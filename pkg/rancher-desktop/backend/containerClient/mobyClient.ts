@@ -18,6 +18,7 @@ import dockerRegistry from '@pkg/backend/containerClient/registry';
 import { ErrorCommand, spawn, spawnFile } from '@pkg/utils/childProcess';
 import { parseImageReference } from '@pkg/utils/dockerUtils';
 import Logging, { Log } from '@pkg/utils/logging';
+import { isPathInside } from '@pkg/utils/pathContainment';
 import paths from '@pkg/utils/paths';
 import { executable } from '@pkg/utils/resources';
 import { tarStreamFinished } from '@pkg/utils/tarStream';
@@ -207,7 +208,7 @@ export class MobyClient implements ContainerEngineClient {
       }
       const normalized = path.normalize(path.join(destination, mungedPath));
 
-      if (/[/\\]\.\.[/\\]/.test(path.relative(destination, normalized))) {
+      if (!isPathInside(destination, normalized)) {
         throw new Error(`Error extracting archive: ${ normalized } is not in ${ destination }`);
       }
 
