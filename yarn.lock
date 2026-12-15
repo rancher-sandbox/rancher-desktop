@@ -12558,12 +12558,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"marked@npm:18.4.0":
-  version: 18.4.0
-  resolution: "marked@npm:18.4.0"
+"marked@npm:18.4.1":
+  version: 18.4.1
+  resolution: "marked@npm:18.4.1"
   bin:
     marked: bin/marked.js
-  checksum: 10c0/8f2218293b1fe260f1d0252e758353ffd4a06ce744d795ad26e461ecc8e86355b7311ae42e6241a2e8d629fefd61abef45f2d6bec6b55197469bc9b5a516f439
+  checksum: 10c0/83952c7edf1c3673e314cecdada4f63953053afcc50fee1f55cddb1afabb03f73b8d4b5ae61dbbc19c40fd80023abdb78d6a22a1565fc87432356c0928d19c1a
   languageName: node
   linkType: hard
 
@@ -14859,7 +14859,7 @@ __metadata:
     js-yaml-loader: "npm:1.2.2"
     jsonpath-plus: "npm:11.3.0"
     lodash: "npm:4.18.1"
-    marked: "npm:18.4.0"
+    marked: "npm:18.4.1"
     mustache: "npm:4.2.0"
     native-reg: "npm:1.1.1"
     node-abi: "npm:^4.43.0"
