@@ -1676,6 +1676,8 @@ class BackgroundCommandWorker implements CommandWorkerInterface {
             return { status: 422, data: `The image ${ image } failed to install: ${ ex.message }` };
           case ExtensionErrorCode.INSTALL_DENIED:
             return { status: 403, data: `The image ${ image } is not an allowed extension` };
+          case ExtensionErrorCode.INVALID_IMAGE_REFERENCE:
+            return { status: 400, data: `${ image } is not a valid image reference` };
           }
         }
         throw ex;

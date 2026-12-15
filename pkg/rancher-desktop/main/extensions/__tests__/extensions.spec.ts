@@ -1,11 +1,12 @@
 import { ExtensionImpl } from '@pkg/main/extensions/extensions';
+import { ExtensionErrorCode } from '@pkg/main/extensions/types';
 
 describe('ExtensionImpl', () => {
   describe('checkInstallAllowed', () => {
     const subject = ExtensionImpl['checkInstallAllowed'];
 
     it('should reject invalid image references', () => {
-      expect(() => subject(undefined, '/')).toThrow();
+      expect(() => subject(undefined, '/')).toThrow(expect.objectContaining({ code: ExtensionErrorCode.INVALID_IMAGE_REFERENCE }));
     });
 
     it('should allow images if the allow list is not enabled', () => {

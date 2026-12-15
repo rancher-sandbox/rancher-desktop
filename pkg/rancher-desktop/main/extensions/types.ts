@@ -199,6 +199,7 @@ export enum ExtensionErrorCode {
   INVALID_METADATA,
   FILE_NOT_FOUND,
   INSTALL_DENIED,
+  INVALID_IMAGE_REFERENCE,
 }
 
 export interface ExtensionError extends Error {

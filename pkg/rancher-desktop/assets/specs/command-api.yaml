@@ -160,6 +160,8 @@ paths:
           description: The extension was already installed.
         '400':
           description: There was an issue with the parameters.
+        '403':
+          description: The allow list does not permit this extension.
         '422':
           description: The extension could not be installed.
           content:
