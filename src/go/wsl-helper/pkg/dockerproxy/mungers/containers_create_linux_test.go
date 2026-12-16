@@ -258,7 +258,8 @@ func TestContainersStart(t *testing.T) {
 	assert.NoError(t, err)
 	assert.DirExists(t, path.Join(bindManager.mountRoot, "mount-id"))
 
-	// getBindMounts returns a map of bind mount directory -> underlying path
+	// getBindMounts returns a map of mount point -> the mounted path, relative
+	// to the root of its file system.
 	// Note that this may also return items that are not bind mounts.
 	getBindMounts := func() (map[string]string, error) {
 		mountBuf, err := os.ReadFile("/proc/self/mountinfo")
@@ -282,7 +283,14 @@ func TestContainersStart(t *testing.T) {
 	mounts, err := getBindMounts()
 	if assert.NoError(t, err) {
 		assert.Contains(t, mounts, path.Join(bindManager.mountRoot, "mount-id"))
-		assert.Equal(t, hostPath, mounts[path.Join(bindManager.mountRoot, "mount-id")])
+	}
+	// The mounted path is relative to its file system, so it matches hostPath
+	// only when the temporary directory is on the root file system.  Compare
+	// device and inode instead.
+	hostInfo, hostErr := os.Stat(hostPath)
+	mountInfo, mountErr := os.Stat(path.Join(bindManager.mountRoot, "mount-id"))
+	if assert.NoError(t, hostErr) && assert.NoError(t, mountErr) {
+		assert.True(t, os.SameFile(hostInfo, mountInfo), "the mount point does not show the host directory")
 	}
 
 	err = bindManager.mungeContainersStartResponse(resp, contextValue, templates)
