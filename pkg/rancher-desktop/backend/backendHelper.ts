@@ -459,7 +459,7 @@ export default class BackendHelper {
   }
 
   /**
-   * Point host-gateway at the host outside Lima, rather than Docker's bridge
+   * Point host-gateway at the host outside the VM, rather than Docker's bridge
    * inside the VM. configureMobyStorage has already created daemon.json.
    */
   static async configureMobyHostGateway(vmx: VMExecutor, hostAddress: string): Promise<void> {
