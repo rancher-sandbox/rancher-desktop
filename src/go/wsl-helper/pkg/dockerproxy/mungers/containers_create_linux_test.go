@@ -459,3 +459,24 @@ func TestPrepareMountPathStatError(t *testing.T) {
 	err := bindManager.prepareMountPath(path.Join(hostFile, "child"), "mount-id")
 	assert.ErrorIs(t, err, unix.ENOTDIR)
 }
+
+func TestContainersCreateReleasesMountsOnFailure(t *testing.T) {
+	bindManager := &bindManager{
+		mountRoot: t.TempDir(),
+		entries:   make(map[string]bindManagerEntry),
+		statePath: path.Join(t.TempDir(), "state.json"),
+	}
+	missing := path.Join(t.TempDir(), "missing")
+	buf := fmt.Appendf(nil, `{"HostConfig": {"Binds": ["/foo:/foo"], "Mounts": [{"Type": "bind", "Source": %q, "Target": "/bar"}]}}`, missing)
+	req, err := http.NewRequestWithContext(
+		context.Background(),
+		http.MethodPost,
+		"http://nowhere.invalid/",
+		io.NopCloser(bytes.NewReader(buf)))
+	require.NoError(t, err)
+	contextValue := &dockerproxy.RequestContextValue{}
+
+	err = bindManager.mungeContainersCreateRequest(req, contextValue, map[string]string{})
+	assert.ErrorIs(t, err, os.ErrNotExist)
+	assert.Empty(t, bindManager.entries)
+}

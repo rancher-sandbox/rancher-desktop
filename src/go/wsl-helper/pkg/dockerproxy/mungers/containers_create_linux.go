@@ -172,6 +172,16 @@ func (b *bindManager) makeMount() string {
 	}
 }
 
+// releaseMounts drops the entries that makeMount reserved for a container
+// that was not created.
+func (b *bindManager) releaseMounts(binds map[string]string) {
+	b.Lock()
+	defer b.Unlock()
+	for key := range binds {
+		delete(b.entries, key)
+	}
+}
+
 // prepareMountPath creates target directory or file, as mount point
 func (b *bindManager) prepareMountPath(target, bindKey string) error {
 	mountPath := path.Join(b.mountRoot, bindKey)
@@ -265,6 +275,7 @@ func (b *bindManager) mungeContainersCreateRequest(req *http.Request, contextVal
 		err := b.prepareMountPath(target, bindKey)
 		if err != nil {
 			logEntry.WithError(err).Error("could not prepare mount volume")
+			b.releaseMounts(binds)
 			return err
 		}
 		logEntry.WithField("bind key", bindKey).Trace("got mount")
@@ -301,12 +312,10 @@ func (b *bindManager) mungeContainersCreateResponse(resp *http.Response, context
 
 	if resp.StatusCode != http.StatusCreated {
 		// If the response wasn't a success; just clean up the bind mappings.
-		b.Lock()
-		for key := range *binds {
-			delete(b.entries, key)
-		}
-		b.Unlock()
-		// No need to call persist() here, since empty mounts are not written.
+		b.releaseMounts(*binds)
+		// Skip persist() here.  These entries reach the state file only if
+		// another request persisted while this create was in flight, and the
+		// next persist() drops them.
 		return nil
 	}
 
