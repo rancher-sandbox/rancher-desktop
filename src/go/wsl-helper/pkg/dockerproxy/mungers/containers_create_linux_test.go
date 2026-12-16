@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -239,6 +240,8 @@ func TestContainersStart(t *testing.T) {
 			},
 		},
 		statePath: path.Join(t.TempDir(), "state.json"),
+		mount:     unix.Mount,
+		unmount:   unix.Unmount,
 	}
 	req, err := http.NewRequestWithContext(
 		context.Background(),
@@ -368,4 +371,81 @@ func TestPrepareMountPathDoesNotOpenFIFO(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("prepareMountPath blocked opening the FIFO behind the placeholder")
 	}
+}
+
+func TestContainersStartUnmountsAfterPartialFailure(t *testing.T) {
+	bindManager := &bindManager{
+		mountRoot: t.TempDir(),
+		entries: map[string]bindManagerEntry{
+			"mount-a": {ContainerID: "container-id", HostPath: t.TempDir()},
+			"mount-b": {ContainerID: "container-id", HostPath: t.TempDir()},
+		},
+		statePath: path.Join(t.TempDir(), "state.json"),
+	}
+	mountErr := errors.New("injected mount failure")
+	var mounted, unmounted []string
+	bindManager.mount = func(source, target, fstype string, flags uintptr, data string) error {
+		if len(mounted) > 0 {
+			return mountErr
+		}
+		mounted = append(mounted, target)
+		return nil
+	}
+	bindManager.unmount = func(target string, flags int) error {
+		unmounted = append(unmounted, target)
+		return nil
+	}
+	req, err := http.NewRequestWithContext(
+		context.Background(),
+		http.MethodPost,
+		"http://nowhere.invalid/",
+		io.NopCloser(bytes.NewReader([]byte{})))
+	require.NoError(t, err)
+	contextValue := &dockerproxy.RequestContextValue{}
+	templates := map[string]string{"id": "container-id"}
+
+	resp := &http.Response{
+		StatusCode: http.StatusInternalServerError,
+		Body:       io.NopCloser(bytes.NewBuffer([]byte{})),
+		Request:    req,
+	}
+
+	err = bindManager.mungeContainersStartRequest(req, contextValue, templates)
+	assert.ErrorIs(t, err, mountErr)
+	require.Len(t, mounted, 1)
+	assert.Empty(t, unmounted, "mounts must stay in place while dockerd handles the request")
+	err = bindManager.mungeContainersStartResponse(resp, contextValue, templates)
+	assert.NoError(t, err)
+	assert.Equal(t, mounted, unmounted)
+	assert.NoFileExists(t, mounted[0])
+	assert.NoDirExists(t, mounted[0])
+}
+
+func TestContainersStartResponseUnmountsAfterFailure(t *testing.T) {
+	bindManager := &bindManager{mountRoot: t.TempDir()}
+	unmountErr := errors.New("injected unmount failure")
+	var unmounted []string
+	bindManager.unmount = func(target string, flags int) error {
+		unmounted = append(unmounted, target)
+		if len(unmounted) == 1 {
+			return unmountErr
+		}
+		return nil
+	}
+	binds := map[string]string{"mount-a": t.TempDir(), "mount-b": t.TempDir()}
+	for bindKey := range binds {
+		require.NoError(t, os.Mkdir(path.Join(bindManager.mountRoot, bindKey), 0o700))
+	}
+	contextValue := &dockerproxy.RequestContextValue{contextKey: &binds}
+	resp := &http.Response{
+		StatusCode: http.StatusOK,
+		Body:       io.NopCloser(bytes.NewBuffer([]byte{})),
+	}
+
+	err := bindManager.mungeContainersStartResponse(resp, contextValue, map[string]string{"id": "container-id"})
+	assert.ErrorIs(t, err, unmountErr)
+	assert.ElementsMatch(t, []string{
+		path.Join(bindManager.mountRoot, "mount-a"),
+		path.Join(bindManager.mountRoot, "mount-b"),
+	}, unmounted)
 }

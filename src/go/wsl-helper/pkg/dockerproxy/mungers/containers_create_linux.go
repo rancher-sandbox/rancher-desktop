@@ -71,6 +71,11 @@ type bindManager struct {
 	// Name of the file we use for persisting data.
 	statePath string
 
+	// mount and unmount make and remove the bind mounts.  Tests replace them
+	// so that the tests can run without root.
+	mount   func(source, target, fstype string, flags uintptr, data string) error
+	unmount func(target string, flags int) error
+
 	// Mutex for managing concurrency for the bindManager.
 	sync.RWMutex
 }
@@ -98,6 +103,8 @@ func newBindManager() (*bindManager, error) {
 		mountRoot: path.Join(mountPoint, mountRoot),
 		entries:   make(map[string]bindManagerEntry),
 		statePath: statePath,
+		mount:     unix.Mount,
+		unmount:   unix.Unmount,
 	}
 	err = result.load()
 	if err != nil {
@@ -344,7 +351,12 @@ func (b *bindManager) mungeContainersStartRequest(req *http.Request, contextValu
 		return nil
 	}
 
-	// Do bind mounts
+	// Do bind mounts.  Record each bind as soon as it is mounted, so that the
+	// response removes it even when a later bind fails.  The request goes on
+	// to dockerd regardless, and for a bind that is not mounted, dockerd gets
+	// only the placeholder path.
+	mounted := make(map[string]string)
+	(*contextValue)[contextKey] = &mounted
 	for bindKey, target := range mapping {
 		mountPath := path.Join(b.mountRoot, bindKey)
 		logEntry := logrus.WithFields(logrus.Fields{
@@ -357,15 +369,14 @@ func (b *bindManager) mungeContainersStartRequest(req *http.Request, contextValu
 			logEntry.WithError(err).Error("could not prepare mount volume")
 			return err
 		}
-		err = unix.Mount(target, mountPath, "none", unix.MS_BIND|unix.MS_REC, "")
+		err = b.mount(target, mountPath, "none", unix.MS_BIND|unix.MS_REC, "")
 		if err != nil {
 			logEntry.WithError(err).Error("could not perform bind mount")
 			return fmt.Errorf("could not mount volume %s: %w", target, err)
 		}
+		mounted[bindKey] = target
 		logEntry.Debug("created bind mount")
 	}
-
-	(*contextValue)[contextKey] = &mapping
 
 	return nil
 }
@@ -383,25 +394,33 @@ func (b *bindManager) mungeContainersStartResponse(req *http.Response, contextVa
 		return nil
 	}
 
+	var errs []error
 	for bindKey := range *binds {
-		mountDir := path.Join(b.mountRoot, bindKey)
-		logEntry := logrus.WithFields(logrus.Fields{
-			"container": templates["id"],
-			"path":      mountDir,
-		})
-		err := unix.Unmount(mountDir, unix.MNT_DETACH|unix.UMOUNT_NOFOLLOW)
-		if err != nil {
-			logEntry.WithError(err).Error("failed to unmount")
-			return fmt.Errorf("could not unmount bind mount %s: %w", mountDir, err)
-		}
-		err = os.Remove(mountDir)
-		if err != nil {
-			logEntry.WithError(err).Error("failed to remove bind directory")
-			return fmt.Errorf("could not remove bind mount directory %s: %w", mountDir, err)
-		}
-		logEntry.Debug("removed bind mount")
+		errs = append(errs, b.removeMount(bindKey, templates["id"]))
 	}
 
+	return errors.Join(errs...)
+}
+
+// removeMount detaches the bind mount for the given key and removes its
+// mount point.  It logs any failure.
+func (b *bindManager) removeMount(bindKey, containerID string) error {
+	mountDir := path.Join(b.mountRoot, bindKey)
+	logEntry := logrus.WithFields(logrus.Fields{
+		"container": containerID,
+		"path":      mountDir,
+	})
+	err := b.unmount(mountDir, unix.MNT_DETACH|unix.UMOUNT_NOFOLLOW)
+	if err != nil {
+		logEntry.WithError(err).Error("failed to unmount")
+		return fmt.Errorf("could not unmount bind mount %s: %w", mountDir, err)
+	}
+	err = os.Remove(mountDir)
+	if err != nil {
+		logEntry.WithError(err).Error("failed to remove bind directory")
+		return fmt.Errorf("could not remove bind mount directory %s: %w", mountDir, err)
+	}
+	logEntry.Debug("removed bind mount")
 	return nil
 }
 
