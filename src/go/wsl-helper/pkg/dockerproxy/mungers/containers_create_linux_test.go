@@ -27,9 +27,11 @@ import (
 	"path"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/unix"
 
 	"github.com/rancher-sandbox/rancher-desktop/src/go/wsl-helper/pkg/dockerproxy"
 	"github.com/rancher-sandbox/rancher-desktop/src/go/wsl-helper/pkg/dockerproxy/platform"
@@ -336,4 +338,34 @@ func TestContainerDelete(t *testing.T) {
 	err = bindManager.mungeContainersDeleteResponse(resp, contextValue, templates)
 	assert.NoError(t, err)
 	assert.Empty(t, bindManager.entries)
+}
+
+func TestPrepareMountPathKeepsFileContents(t *testing.T) {
+	hostFile := path.Join(t.TempDir(), "host-file")
+	require.NoError(t, os.WriteFile(hostFile, []byte("contents"), 0o600))
+	bindManager := &bindManager{mountRoot: t.TempDir()}
+	// A symlink to the host file stands in for a bind mount left in place.
+	require.NoError(t, os.Symlink(hostFile, path.Join(bindManager.mountRoot, "mount-id")))
+
+	require.NoError(t, bindManager.prepareMountPath(hostFile, "mount-id"))
+	contents, err := os.ReadFile(hostFile)
+	require.NoError(t, err)
+	assert.Equal(t, "contents", string(contents))
+}
+
+func TestPrepareMountPathDoesNotOpenFIFO(t *testing.T) {
+	fifo := path.Join(t.TempDir(), "fifo")
+	require.NoError(t, unix.Mkfifo(fifo, 0o600))
+	bindManager := &bindManager{mountRoot: t.TempDir()}
+	// A symlink to the FIFO stands in for a bind mount left in place.
+	require.NoError(t, os.Symlink(fifo, path.Join(bindManager.mountRoot, "mount-id")))
+
+	done := make(chan error, 1)
+	go func() { done <- bindManager.prepareMountPath(fifo, "mount-id") }()
+	select {
+	case err := <-done:
+		assert.NoError(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("prepareMountPath blocked opening the FIFO behind the placeholder")
+	}
 }

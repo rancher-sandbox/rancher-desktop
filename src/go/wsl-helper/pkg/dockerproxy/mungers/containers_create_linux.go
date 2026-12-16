@@ -185,8 +185,15 @@ func (b *bindManager) prepareMountPath(target, bindKey string) error {
 		return fmt.Errorf("could not create bind mount directory %s: %w", mountPath, err)
 	}
 	if mountingFile {
-		// We're mounting a file; create a file to be mounted over.
-		fd, err := os.Create(mountPath)
+		// We're mounting a file; create a file to be mounted over.  Leave an
+		// existing one alone, because a bind mount may still be in place on
+		// this path, and opening the path would then open the host file.
+		// O_TRUNC would empty that file, and if it is a FIFO, the open would
+		// block.
+		fd, err := os.OpenFile(mountPath, os.O_RDONLY|os.O_CREATE|os.O_EXCL, 0o666)
+		if errors.Is(err, os.ErrExist) {
+			return nil
+		}
 		if err != nil {
 			return fmt.Errorf("could not create volume mount file %s: %w", mountPath, err)
 		}
