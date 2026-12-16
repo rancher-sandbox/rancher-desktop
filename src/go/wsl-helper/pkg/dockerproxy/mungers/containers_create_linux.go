@@ -179,6 +179,9 @@ func (b *bindManager) prepareMountPath(target, bindKey string) error {
 	if os.IsNotExist(err) {
 		return fmt.Errorf("host path (%s) doesn't exist: %w", target, err)
 	}
+	if err != nil {
+		return fmt.Errorf("could not read host path %s: %w", target, err)
+	}
 	var pathToCreate string
 	mountingFile := false
 	if hostPathStat.IsDir() {

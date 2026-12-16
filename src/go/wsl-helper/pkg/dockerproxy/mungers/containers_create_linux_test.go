@@ -449,3 +449,13 @@ func TestContainersStartResponseUnmountsAfterFailure(t *testing.T) {
 		path.Join(bindManager.mountRoot, "mount-b"),
 	}, unmounted)
 }
+
+func TestPrepareMountPathStatError(t *testing.T) {
+	hostFile := path.Join(t.TempDir(), "host-file")
+	require.NoError(t, os.WriteFile(hostFile, nil, 0o600))
+	bindManager := &bindManager{mountRoot: t.TempDir()}
+
+	// A path through a regular file fails to stat with ENOTDIR.
+	err := bindManager.prepareMountPath(path.Join(hostFile, "child"), "mount-id")
+	assert.ErrorIs(t, err, unix.ENOTDIR)
+}
