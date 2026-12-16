@@ -67,6 +67,21 @@ skip_unless_network_allows_ping() {
     assert_output "$host_ip"
 }
 
+# Serve $1 as the response to one HTTP request on the host loopback, and
+# fetch it from a container through host-gateway. nc serves only one
+# connection, so each attempt starts its own listener. After a failed fetch,
+# that listener may still be waiting, so the attempt kills it before
+# returning; otherwise a listener could outlive the test.
+fetch_through_host_gateway() {
+    nc -l 127.0.0.1 8091 <<<"$1" >/dev/null 3>&- 4>&- &
+    local nc_pid=$!
+    local rc=0
+    ctrctl run --rm --add-host=host.docker.internal:host-gateway \
+        "${IMAGE_BUSYBOX}" wget -q -O - http://host.docker.internal:8091 || rc=$?
+    kill "${nc_pid}" 2>/dev/null || :
+    return "${rc}"
+}
+
 @test 'host-gateway reaches a service on the host loopback' {
     if ! using_docker; then
         skip "This test requires Moby"
@@ -80,9 +95,7 @@ skip_unless_network_allows_ping() {
     # the VM, the VM would refuse the connection.
     token="host-gateway-${RANDOM}"
     printf -v response 'HTTP/1.0 200 OK\r\nContent-Length: %d\r\n\r\n%s' "${#token}" "${token}"
-    nc -l 127.0.0.1 8091 <<<"${response}" >/dev/null 3>&- 4>&- &
-    try --max 9 --delay 10 ctrctl run --rm --add-host=host.docker.internal:host-gateway \
-        "${IMAGE_BUSYBOX}" wget -q -O - http://host.docker.internal:8091
+    try --max 9 --delay 10 fetch_through_host_gateway "${response}"
     assert_success
     assert_output "${token}"
 }
