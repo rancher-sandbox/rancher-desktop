@@ -81,6 +81,12 @@ const ROOT_DOCKER_CONFIG_PATH = `${ ROOT_DOCKER_CONFIG_DIR }/config.json`;
 const WSL_PATH_CONVERT_RETRIES = 10;
 
 /**
+ * host-switch forwards connections to this address to 127.0.0.1 on the
+ * Windows host.
+ */
+const HOST_ADDRESS = '192.168.127.254';
+
+/**
  * Enumeration for tracking what operation the backend is undergoing.
  */
 export enum Action {
@@ -471,7 +477,6 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
    * contents from the data distribution.
    */
   protected async writeHostsFile(config: BackendSettings) {
-    const virtualNetworkStaticAddr = '192.168.127.254';
     const virtualNetworkGatewayAddr = '192.168.127.1';
 
     await this.progressTracker.action(t('progress.updatingEtcHosts'), 50, async() => {
@@ -481,7 +486,7 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
       const hosts = ['host.rancher-desktop.internal', 'host.docker.internal'];
       const extra = [
         '# BEGIN Rancher Desktop configuration.',
-        `${ virtualNetworkStaticAddr } ${ hosts.join(' ') }`,
+        `${ HOST_ADDRESS } ${ hosts.join(' ') }`,
         `${ virtualNetworkGatewayAddr } gateway.rancher-desktop.internal`,
         '# END Rancher Desktop configuration.',
       ].map(l => `${ l }\n`).join('');
@@ -1353,6 +1358,9 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
                 }),
                 this.progressTracker.action(t('progress.containerEngineComponents'), 50, async() => {
                   await BackendHelper.configureContainerEngine(this, configureWASM, mobyStorageDriver);
+                  if (config.containerEngine.name === ContainerEngine.MOBY) {
+                    await BackendHelper.configureMobyHostGateway(this, HOST_ADDRESS);
+                  }
                   await this.writeConf('containerd', { log_owner: 'root' });
                   await this.writeFile('/usr/local/bin/nerdctl', NERDCTL, 0o755);
                   await this.writeFile('/etc/init.d/docker', SERVICE_SCRIPT_DOCKERD, 0o755);
