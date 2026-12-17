@@ -42,7 +42,11 @@ async function checkNetworkConnectivity(): Promise<boolean> {
   }, timeout);
   try {
     return await new Promise<boolean>(resolve => {
-      request.on('response', () => resolve(true));
+      request.on('response', (response) => {
+        // After a proxy challenge, Electron can emit a tunnel error on both streams.
+        response.on('error', error => console.debug('Connectivity check response error:', error));
+        resolve(response.statusCode !== 407);
+      });
       request.on('redirect', () => resolve(true));
       request.on('error', () => resolve(false));
       request.on('abort', () => resolve(false));
