@@ -30,7 +30,7 @@ import {
   VMBackend,
   VMExecutor,
 } from './backend';
-import BackendHelper from './backendHelper';
+import BackendHelper, { REMOVE_PREVIOUS_CA_CERTS } from './backendHelper';
 import { ContainerEngineClient, MobyClient, NerdctlClient } from './containerClient';
 import * as K8s from './k8s';
 import ProgressTracker, { getProgressErrorDescription } from './progressTracker';
@@ -2122,7 +2122,7 @@ export default class LimaBackend extends events.EventEmitter implements VMBacken
 
     try {
       await this.progressTracker.action(t('progress.removingExistingCertificates'), 50,
-        this.execCommand({ root: true }, '/bin/sh', '-c', 'rm -f /usr/local/share/ca-certificates/rd-*.crt'));
+        this.execCommand({ root: true }, '/bin/sh', '-c', REMOVE_PREVIOUS_CA_CERTS));
 
       if (certs && certs.length > 0) {
         await this.progressTracker.action(t('progress.bundlingCertificates'), 50, async function() {
