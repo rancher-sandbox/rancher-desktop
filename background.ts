@@ -45,6 +45,7 @@ import { spawnFile } from '@pkg/utils/childProcess';
 import getCommandLineArgs from '@pkg/utils/commandLine';
 import dockerDirManager from '@pkg/utils/dockerDirManager';
 import { isDevEnv } from '@pkg/utils/environment';
+import { handlePermissionRequest } from '@pkg/utils/externalUrl';
 import Logging, { clearLoggingDirectory, setLogLevel } from '@pkg/utils/logging';
 import { getAvailablePorts } from '@pkg/utils/networks';
 import { fetchMacOsVersion, getMacOsVersion } from '@pkg/utils/osVersion';
@@ -139,6 +140,10 @@ process.on('unhandledRejection', (reason: any, promise: any) => {
   } else {
     console.error('UnhandledRejectionWarning:', reason);
   }
+});
+
+Electron.app.on('session-created', (session) => {
+  session.setPermissionRequestHandler(handlePermissionRequest);
 });
 
 Electron.app.on('second-instance', async() => {

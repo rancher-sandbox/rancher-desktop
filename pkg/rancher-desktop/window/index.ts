@@ -2,7 +2,7 @@ import os from 'os';
 import path from 'path';
 
 import Electron, {
-  BrowserWindow, app, shell, ipcMain, nativeTheme, screen, WebContentsView,
+  BrowserWindow, app, ipcMain, nativeTheme, screen, WebContentsView,
 } from 'electron';
 
 import * as K8s from '@pkg/backend/k8s';
@@ -11,6 +11,7 @@ import { getLocale } from '@pkg/main/i18n';
 import { IpcRendererEvents } from '@pkg/typings/electron-ipc';
 import { removeParenthesizedAccessKey } from '@pkg/utils/accessKeys';
 import { isDevBuild } from '@pkg/utils/environment';
+import { openExternal } from '@pkg/utils/externalUrl';
 import Logging from '@pkg/utils/logging';
 import paths from '@pkg/utils/paths';
 import { CommandOrControl, Shortcuts } from '@pkg/utils/shortcuts';
@@ -82,14 +83,14 @@ export function createWindow(name: string, url: string, options: Electron.Browse
     if (isInternalURL(input)) {
       return;
     }
-    shell.openExternal(input);
+    openExternal(input);
     event.preventDefault();
   });
   window.webContents.setWindowOpenHandler((details) => {
     if (isInternalURL(details.url)) {
       window?.webContents.loadURL(details.url);
     } else {
-      shell.openExternal(details.url);
+      openExternal(details.url);
     }
 
     return { action: 'deny' };
