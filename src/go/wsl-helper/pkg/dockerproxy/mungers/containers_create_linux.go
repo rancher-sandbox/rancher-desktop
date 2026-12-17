@@ -81,8 +81,8 @@ type bindManager struct {
 }
 
 // bindManagerEntry is one entry in the bind manager.  If all the fields are
-// empty, then the bind is incomplete (the container create failed) and it
-// should not be used.
+// empty, then the entry is a reservation from makeMount that a container
+// create has not filled in, and it should not be used.
 type bindManagerEntry struct {
 	ContainerID string `json:"ContainerId"`
 	HostPath    string
@@ -139,7 +139,15 @@ func (b *bindManager) persist() error {
 		return fmt.Errorf("error opening state file %s for writing: %w", b.statePath, err)
 	}
 	defer file.Close()
-	err = json.NewEncoder(file).Encode(b.entries)
+	// Leave out reservations.  Only a create response in this process can
+	// fill one in, and a restart ends this process.
+	entries := make(map[string]bindManagerEntry, len(b.entries))
+	for key, entry := range b.entries {
+		if entry.ContainerID != "" {
+			entries[key] = entry
+		}
+	}
+	err = json.NewEncoder(file).Encode(entries)
 	if err != nil {
 		return fmt.Errorf("error writing state file %s: %w", b.statePath, err)
 	}
@@ -313,9 +321,8 @@ func (b *bindManager) mungeContainersCreateResponse(resp *http.Response, context
 	if resp.StatusCode != http.StatusCreated {
 		// If the response wasn't a success; just clean up the bind mappings.
 		b.releaseMounts(*binds)
-		// Skip persist() here.  These entries reach the state file only if
-		// another request persisted while this create was in flight, and the
-		// next persist() drops them.
+		// persist() never writes reservations such as these, so releasing
+		// them leaves the state file unchanged.
 		return nil
 	}
 

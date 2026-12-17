@@ -68,6 +68,7 @@ func TestBindManagerPersist(t *testing.T) {
 			HostPath:    "world",
 		},
 	}
+	reserved := original.makeMount()
 	err = original.persist()
 	require.NoError(t, err)
 	assert.FileExists(t, original.statePath)
@@ -77,6 +78,8 @@ func TestBindManagerPersist(t *testing.T) {
 	}
 	err = loaded.load()
 	require.NoError(t, err)
+	assert.NotContains(t, loaded.entries, reserved)
+	delete(original.entries, reserved)
 	assert.Equal(t, original, loaded)
 }
 
