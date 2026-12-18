@@ -194,30 +194,30 @@ dockerProvidedCredentialHelpers:
 electron:
   assets:
     - arch: amd64
-      checksum: sha256:04d851fe0c3f832c18ea36088b490e9a61684b0f3e5af38fa6e01ba664fccc0a
+      checksum: sha256:1c1610dd4f2176690ad8b89a4db62f1beef155c05db372bd5c5c4493f5bc3091
       platform: darwin
-      url: https://github.com/electron/electron/releases/download/v45.6.2/electron-v45.6.2-darwin-x64.zip
+      url: https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-darwin-x64.zip
     - arch: arm64
-      checksum: sha256:6b09fcc666a880fa5431730b71c7cf4c8149b02603c025c2e827bc6f8a54f50d
+      checksum: sha256:6ccded869a1211225ae94258a0988429fe02aedbdafd979e09fb91c9445a01b3
       platform: darwin
-      url: https://github.com/electron/electron/releases/download/v45.6.2/electron-v45.6.2-darwin-arm64.zip
+      url: https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-darwin-arm64.zip
     - arch: amd64
-      checksum: sha256:4beccc1630912fadb849df005f950a19c521d2f4bac5be0627e3c70d665d0203
+      checksum: sha256:12d485d751fd7b301898d7186704f8826e639d9d246be12edc7f3bb0090e768d
       platform: linux
-      url: https://github.com/electron/electron/releases/download/v45.6.2/electron-v45.6.2-linux-x64.zip
+      url: https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-linux-x64.zip
     - arch: arm64
-      checksum: sha256:d2435015db705c1a464ed696937704d2c4b70b0c489e170b739f79012fbc9f40
+      checksum: sha256:34f0aa414768e9703a00dc64fcd9e318ed4a65fa182e4ccac5e6b2e86c1121a8
       platform: linux
-      url: https://github.com/electron/electron/releases/download/v45.6.2/electron-v45.6.2-linux-arm64.zip
+      url: https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-linux-arm64.zip
     - arch: amd64
-      checksum: sha256:0aa6bf239dec143cff672ff7e86ff8c1d4ff27b6539f604758d0607403905290
+      checksum: sha256:911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82
       platform: windows
-      url: https://github.com/electron/electron/releases/download/v45.6.2/electron-v45.6.2-win32-x64.zip
+      url: https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip
     - arch: arm64
-      checksum: sha256:504b744c8cdadc3360917e2bfd12e40f24fc92a576e59249d58f0c189513d4d7
+      checksum: sha256:b4756526bc623e05e30449d5b514f7bd80e4b0c9179bffd0ef3898d88b6f3c4f
       platform: windows
-      url: https://github.com/electron/electron/releases/download/v45.6.2/electron-v45.6.2-win32-arm64.zip
-  version: 45.6.2
+      url: https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-arm64.zip
+  version: 45.7.0
 golangci-lint:
   assets: []
   version: 2.16.0
