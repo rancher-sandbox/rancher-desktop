@@ -115,6 +115,8 @@ provision:
   # QEMU guests don't use Apple's server, so they keep MSI-X. VZ doesn't
   # give an Intel guest's virtio devices a legacy interrupt line, so Intel
   # guests keep MSI-X.
+  # With experimental.virtualMachine.mount.virtiofs.legacyInterrupts set to
+  # false, the virtio-fs devices keep MSI-X too.
   mode: system
   script: |
     #!/bin/sh
@@ -123,6 +125,7 @@ provision:
     set -o nounset -o xtrace
     grep -qx 'Apple Virtualization Generic Platform' /sys/class/dmi/id/product_name || exit 0
     [ "$(uname -m)" = aarch64 ] || exit 0
+    [ "${PARAM_VIRTIOFS_LEGACY_INTERRUPTS:-true}" = true ] || exit 0
     rc=0
     # remount mounts each of the current device's shares that isn't mounted,
     # with the options Lima gave them.

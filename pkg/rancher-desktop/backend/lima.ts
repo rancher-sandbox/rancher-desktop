@@ -130,6 +130,7 @@ export interface LimaConfiguration {
   video?: {
     display?: string;
   }
+  param?:     Record<string, string>;
   provision?: {
     mode:   'system' | 'user';
     script: string;
@@ -678,6 +679,7 @@ export default class LimaBackend extends events.EventEmitter implements VMBacken
       disk:         this.cfg?.experimental.virtualMachine.diskSize ?? '100GiB',
       mounts:       this.getMounts(),
       mountType:    this.cfg?.virtualMachine.mount.type,
+      param:        { VIRTIOFS_LEGACY_INTERRUPTS: String(this.cfg?.experimental.virtualMachine.mount.virtiofs.legacyInterrupts ?? true) },
       ssh:          { localPort: await this.sshPort },
       hostResolver: {
         hosts: {
@@ -2283,14 +2285,15 @@ CREDFWD_URL='http://${ SLIRP.HOST_GATEWAY }:${ stateInfo.port }'
       return reasons; // No need to restart if nothing exists
     }
     Object.assign(reasons, this.kubeBackend.k3sHelper.requiresRestartReasons(this.cfg, cfg, {
-      'experimental.virtualMachine.mount.9p.cacheMode':       undefined,
-      'experimental.virtualMachine.mount.9p.msizeInKib':      undefined,
-      'experimental.virtualMachine.mount.9p.protocolVersion': undefined,
-      'experimental.virtualMachine.mount.9p.securityModel':   undefined,
-      'experimental.virtualMachine.sshPortForwarder':         undefined,
-      'virtualMachine.mount.type':                            undefined,
-      'virtualMachine.type':                                  undefined,
-      'virtualMachine.useRosetta':                            undefined,
+      'experimental.virtualMachine.mount.9p.cacheMode':              undefined,
+      'experimental.virtualMachine.mount.9p.msizeInKib':             undefined,
+      'experimental.virtualMachine.mount.9p.protocolVersion':        undefined,
+      'experimental.virtualMachine.mount.9p.securityModel':          undefined,
+      'experimental.virtualMachine.mount.virtiofs.legacyInterrupts': undefined,
+      'experimental.virtualMachine.sshPortForwarder':                undefined,
+      'virtualMachine.mount.type':                                   undefined,
+      'virtualMachine.type':                                         undefined,
+      'virtualMachine.useRosetta':                                   undefined,
     }));
     if (limaConfig) {
       Object.assign(reasons, await this.kubeBackend.requiresRestartReasons(this.cfg, cfg, {
