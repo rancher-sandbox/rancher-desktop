@@ -2311,6 +2311,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@isaacs/nonrecursive-glob-match@npm:^1.1.8":
+  version: 1.1.9
+  resolution: "@isaacs/nonrecursive-glob-match@npm:1.1.9"
+  checksum: 10c0/4a1db545c06f23d07cfaf329c267cea1818f039096b869e5f85de978df7ebbc9eb59a268773586693f0b3c67330a3467e167277ccd7a178dabdcb3d4de5a54ba
+  languageName: node
+  linkType: hard
+
 "@istanbuljs/load-nyc-config@npm:^1.0.0":
   version: 1.1.0
   resolution: "@istanbuljs/load-nyc-config@npm:1.1.0"
@@ -10296,13 +10303,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^15.0.5":
-  version: 15.0.5
-  resolution: "glob@npm:15.0.5"
+"glob@npm:^15.0.6":
+  version: 15.0.6
+  resolution: "glob@npm:15.0.6"
   dependencies:
-    minimatch: "npm:^11.0.13"
+    minimatch: "npm:^11.0.14"
     path-scurry: "npm:^4.1.2"
-  checksum: 10c0/c9be7e7a5e4eaacd4aad4f7758978b2301e73e0470d6e8a5454cc4b7c9118f7174a7b671aa457d305bf298f9eb91f356b60bbce1ed00efce62bb74e506e9a888
+  checksum: 10c0/3b4c5a29c40cd09d42f698c666e8a4b3b4697c9809376be9dbe29e2df8fb1649a9600b2ff3ba54b51077d0543b25711bb278169663c06697e67efcb8e0659759
   languageName: node
   linkType: hard
 
@@ -12792,13 +12799,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.13":
-  version: 11.0.13
-  resolution: "minimatch@npm:11.0.13"
+"minimatch@npm:^11.0.14":
+  version: 11.0.18
+  resolution: "minimatch@npm:11.0.18"
   dependencies:
-    "@isaacs/nonrecursive-glob-match": "npm:^1.1.0"
+    "@isaacs/nonrecursive-glob-match": "npm:^1.1.8"
     brace-expansion: "npm:^5.0.12"
-  checksum: 10c0/4f6e8c5f2a0832c24827452e30006566542ee799146badf286fb15981ba2569d215c42cf975514730b93328a13a172c24d1a6362af3ae09244899efc6edfe308
+  checksum: 10c0/ecd51b736199420249ff07501e6675922ea80a99b9d7afc914d02c50eadbfe50516b0b5271c194c452446175a8aa0c3cdf67d6cececbbfd2f5d226d0c5956572
   languageName: node
   linkType: hard
 
@@ -14859,7 +14866,7 @@ __metadata:
     express: "npm:5.3.0"
     floating-vue: "npm:5.4.0"
     fs-extra: "npm:11.4.1"
-    glob: "npm:^15.0.5"
+    glob: "npm:^15.0.6"
     globals: "npm:17.15.0"
     intl-messageformat: "npm:12.2.1"
     jest: "npm:30.5.2"
