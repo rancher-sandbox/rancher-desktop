@@ -157,18 +157,8 @@ export class ExtensionManagerImpl implements ExtensionManager {
       console.debug(`Killed ${ fullExecId }: ${ process }`);
     });
 
-    this.setMainListener('extensions/spawn/streaming', async(event, options) => {
-      switch (options.scope) {
-      case 'host':
-        return this.execStreaming(event, options, await this.spawnHost(event, options));
-      case 'docker-cli':
-        return this.execStreaming(event, options, await this.spawnDockerCli(event, options));
-      case 'container':
-        return this.execStreaming(event, options, await this.spawnContainer(event, options));
-      default:
-        console.error(`Unexpected scope ${ options.scope }`);
-        throw new Error(`Unexpected scope ${ options.scope }`);
-      }
+    this.setMainListener('extensions/spawn/streaming', (event, options) => {
+      return this.spawnStreaming(event, options);
     });
 
     this.setMainHandler('extensions/spawn/blocking', async(event, options) => {
@@ -559,6 +549,29 @@ export class ExtensionManagerImpl implements ExtensionManager {
         });
       });
     });
+  }
+
+  /**
+   * Handle a streaming spawn request from an extension.  Failures before the
+   * process exists are reported back to the extension via
+   * `extensions/spawn/error`, as `ipcMain.on` ignores the returned promise.
+   */
+  protected async spawnStreaming(event: IpcMainEvent, options: SpawnOptions) {
+    try {
+      switch (options.scope) {
+      case 'host':
+        return this.execStreaming(event, options, await this.spawnHost(event, options));
+      case 'docker-cli':
+        return this.execStreaming(event, options, await this.spawnDockerCli(event, options));
+      case 'container':
+        return this.execStreaming(event, options, await this.spawnContainer(event, options));
+      default:
+        throw new Error(`Unexpected scope ${ options.scope }`);
+      }
+    } catch (ex) {
+      console.error(`Failed to spawn streaming process ${ options.execId }:`, ex);
+      event.senderFrame?.send?.('extensions/spawn/error', options.execId, ex);
+    }
   }
 
   /**

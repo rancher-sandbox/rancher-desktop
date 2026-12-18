@@ -42,4 +42,37 @@ describe('ExtensionManagerImpl', () => {
       }
     });
   });
+
+  describe('spawnStreaming', () => {
+    let subject: InstanceType<typeof ExtensionManagerImpl>;
+    let send: jest.Mock;
+    let event: any;
+
+    beforeEach(() => {
+      subject = new ExtensionManagerImpl({ getTags: jest.fn() } as any, false);
+      send = jest.fn();
+      event = { senderFrame: { send } };
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('reports spawn failures to the extension', async() => {
+      const error = new Error('spawn failed');
+
+      jest.spyOn(subject as any, 'spawnHost').mockRejectedValue(error);
+
+      await subject['spawnStreaming'](event, { command: ['foo'], execId: 'exec-1', scope: 'host' });
+
+      expect(send).toHaveBeenCalledWith('extensions/spawn/error', 'exec-1', error);
+    });
+
+    it('reports unexpected scopes to the extension', async() => {
+      await subject['spawnStreaming'](event, { command: ['foo'], execId: 'exec-2', scope: 'invalid' as any });
+
+      expect(send).toHaveBeenCalledWith('extensions/spawn/error', 'exec-2', expect.objectContaining({ message: 'Unexpected scope invalid' }));
+    });
+  });
 });
