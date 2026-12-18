@@ -18,16 +18,16 @@ const (
 	flushInterval = 100 * time.Millisecond
 )
 
-// ReverseProxy is a custom reverse proxy specifically designed for Rancher Desktop's
-// Docker API communication. Unlike the standard library's ReverseProxy, this
-// implementation provides explicit support for half-close connections and
-// HTTP protocol upgrades required by the Docker API.
+// ReverseProxy relays Docker API requests to dockerd, including the upgraded
+// connections that attach, exec and build use. On an upgraded connection it
+// passes a half-close from either side through to the other. If the client
+// sends data before the proxy hijacks the connection, the proxy forwards
+// that data to dockerd too.
 //
-// Key design features:
-// - Handles HTTP protocol upgrades (WebSocket-like connections)
-// - Supports half-close TCP connections
-// - Provides hooks for request/response modification
-// - Designed for specific Docker API interaction requirements
+// httputil.ReverseProxy has relayed upgrades since Go 1.12 and half-closes
+// since Go 1.25. But it drops that early data, because it copies only from
+// the connection that Hijack returns, and never from the bufio.Reader
+// returned with it.
 type ReverseProxy struct {
 	// Dial provides a custom connection establishment method
 	Dial func(network, addr string) (net.Conn, error)
@@ -50,6 +50,11 @@ type ReverseProxy struct {
 
 // ServeHTTP implements the http.Handler interface, routing incoming
 // HTTP requests through the custom reverse proxy
+//
+// When ServeHTTP can't relay the whole response body, as when dockerd
+// cuts the response short, it aborts the response by panicking with
+// http.ErrAbortHandler. So it must run under net/http's server, which
+// recovers that panic.
 func (proxy ReverseProxy) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	proxy.forwardRequest(rw, r)
 }
@@ -124,9 +129,20 @@ func (proxy *ReverseProxy) forwardRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Read the response from the backend
+	// Read the response from the backend. Skip interim 1xx responses other
+	// than 101, such as the 100 Continue that dockerd sends when the
+	// request has `Expect: 100-continue`. The client doesn't need dockerd's,
+	// because net/http's server sent it a 100 Continue when the relay first
+	// read the request body, in Director or in Write.
 	bufferedReader := bufio.NewReader(backendConn)
-	backendResponse, err := http.ReadResponse(bufferedReader, newReq)
+	var backendResponse *http.Response
+	for {
+		backendResponse, err = http.ReadResponse(bufferedReader, newReq)
+		if err != nil || backendResponse.StatusCode >= http.StatusOK ||
+			backendResponse.StatusCode == http.StatusSwitchingProtocols {
+			break
+		}
+	}
 	if err != nil {
 		proxy.sendError(w, "failed to read the response from the backend: "+err.Error(), http.StatusBadGateway)
 		return
@@ -168,6 +184,16 @@ func (proxy *ReverseProxy) forwardRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// Close the connection to dockerd once the client goes away. Otherwise
+	// the relay keeps reading a stream such as `docker logs -f` until dockerd
+	// ends it. net/http also cancels ctx when a client only half-closes,
+	// because it can't tell that from the client leaving. So a client that
+	// half-closes loses the rest of the response. Upgraded connections are
+	// exempt, because an attach or exec client may half-close before the
+	// proxy hijacks its connection, and it still needs the output.
+	stop := context.AfterFunc(ctx, func() { backendConn.Close() })
+	defer stop()
+
 	// Stream the response body back to the client
 	// flushedWriter is a critical component for supporting
 	// long-running, streaming connections like "docker log -f"
@@ -175,7 +201,17 @@ func (proxy *ReverseProxy) forwardRequest(w http.ResponseWriter, r *http.Request
 	_, err = io.Copy(fw, backendResponse.Body)
 	fw.stopFlushing()
 	if err != nil {
-		proxy.logf("failed to stream the response body to the client: %v", err)
+		// Abort the response, so that the client gets an error and not a
+		// truncated body that looks complete. Flush first, because net/http
+		// drops whatever is still buffered when a handler aborts, and the
+		// client should get the bytes copied before the error. Once the client
+		// has gone, ctx is done and the copy error is expected, so the relay
+		// doesn't log it.
+		flusher.Flush()
+		if ctx.Err() == nil {
+			proxy.logf("failed to stream the response body to the client: %v", err)
+		}
+		panic(http.ErrAbortHandler)
 	}
 }
 
