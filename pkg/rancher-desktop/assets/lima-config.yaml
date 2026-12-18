@@ -106,6 +106,73 @@ provision:
         reboot
       fi
     fi
+- # Move virtio-fs devices from MSI-X to legacy INTx interrupts on VZ.
+  # When the guest uses MSI-X interrupts for a virtio-fs device, Apple's
+  # virtio-fs server can stop answering for seconds to minutes under many
+  # parallel lookups; with INTx it keeps answering. See
+  # https://github.com/rancher-sandbox/rancher-desktop/issues/11506.
+  # Only virtio-fs devices need INTx, so the other devices keep MSI-X.
+  # QEMU guests don't use Apple's server, so they keep MSI-X. VZ doesn't
+  # give an Intel guest's virtio devices a legacy interrupt line, so Intel
+  # guests keep MSI-X.
+  mode: system
+  script: |
+    #!/bin/sh
+    # No errexit: the loop must mount a device's shares again even when
+    # unbinding the device or writing msi_bus fails.
+    set -o nounset -o xtrace
+    grep -qx 'Apple Virtualization Generic Platform' /sys/class/dmi/id/product_name || exit 0
+    [ "$(uname -m)" = aarch64 ] || exit 0
+    rc=0
+    # remount mounts each of the current device's shares that isn't mounted,
+    # with the options Lima gave them.
+    remount() {
+      echo "$mounts" | while read -r mnt opts; do
+        [ -n "$mnt" ] || continue
+        path=$(printf '%b' "$mnt")
+        mountpoint -q "$path" || mount -t virtiofs -o "$opts" "$tag" "$path" || exit 1
+      done
+    }
+    for fs in /sys/fs/virtiofs/*; do
+      [ -e "$fs/tag" ] || continue
+      tag=$(cat "$fs/tag")
+      # Lima's binfmt handler for Rosetta keeps this share in use from boot
+      # on, so leave its device on MSI-X instead of failing below.
+      [ "$tag" = vz-rosetta ] && continue
+      pci=$(basename "$(readlink -f "$fs/device/..")")
+      # With msi_bus at 0 the kernel won't use MSI for the next driver bound to the device.
+      [ "$(cat "/sys/bus/pci/devices/$pci/msi_bus")" = 0 ] && continue
+      # Unmount only this device's shares.
+      # /proc/mounts writes a space in a path as \040.
+      mounts=$(awk -v tag="$tag" '$1 == tag && $3 == "virtiofs" {print $2, $4}' /proc/mounts)
+      if ! echo "$mounts" | while read -r mnt opts; do
+        [ -n "$mnt" ] || continue
+        umount "$(printf '%b' "$mnt")" || exit 1
+      done; then
+        echo "virtio-fs device $pci ($tag) has a share that won't unmount; leaving it on MSI-X" >&2
+        rc=1
+        remount || rc=1
+        continue
+      fi
+      echo "$pci" >/sys/bus/pci/drivers/virtio-pci/unbind &&
+        echo 0 >"/sys/bus/pci/devices/$pci/msi_bus" || rc=1
+      echo "$pci" >/sys/bus/pci/drivers/virtio-pci/bind
+      if ! grep -qxF "$tag" /sys/fs/virtiofs/*/tag; then
+        # A missing tag means the virtio-fs driver couldn't attach to the
+        # device, for example because it has no legacy interrupt line, so put
+        # the device back on MSI-X.
+        echo "virtio-fs device $pci ($tag) disappeared without MSI-X; moving it back to MSI-X" >&2
+        rc=1
+        echo "$pci" >/sys/bus/pci/drivers/virtio-pci/unbind
+        echo 1 >"/sys/bus/pci/devices/$pci/msi_bus"
+        echo "$pci" >/sys/bus/pci/drivers/virtio-pci/bind
+      elif grep -q "PCI-MSIX-$pci" /proc/interrupts; then
+        echo "virtio-fs device $pci ($tag) still uses MSI-X" >&2
+        rc=1
+      fi
+      remount || rc=1
+    done
+    exit $rc
 - # return unused space from the data volume back to the host
   mode: system
   script: |
