@@ -747,6 +747,13 @@ components:
                           type: string
                           enum: [none, loose, fscache, mmap]
                           x-rd-usage: caching policy for 9p mounts
+                    virtiofs:
+                      type: object
+                      properties:
+                        legacyInterrupts:
+                          type: boolean
+                          x-rd-platforms: [darwin]
+                          x-rd-usage: use legacy INTx interrupts for virtio-fs shares to avoid stalls in Apple's virtio-fs server (VZ on Apple silicon only)
                 proxy:
                   type: object
                   x-rd-platforms: [win32]
