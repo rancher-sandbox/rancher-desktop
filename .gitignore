@@ -17,6 +17,7 @@
 /resources/rdx-proxy.tar
 /resources/spin-operator*
 /resources/win32/
+/scripts/corepack/node_modules/
 /screenshots/output/
 /src/go/i18n-report/i18n-report
 /src/go/rdctl/pkg/options/generated/*.go
