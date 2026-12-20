@@ -16,7 +16,6 @@ package utils
 
 import (
 	"context"
-	"io"
 	"net"
 	"time"
 
@@ -33,7 +32,7 @@ func Pipe(ctx context.Context, conn net.Conn, upstreamAddr string) {
 		return
 	}
 	go func() {
-		if _, err := io.Copy(upstream, conn); err != nil {
+		if err := copyStream(upstream, conn); err != nil {
 			logrus.Debugf("Error copying to upstream: %s", err)
 		}
 		if err := upstream.Close(); err != nil {
@@ -41,7 +40,7 @@ func Pipe(ctx context.Context, conn net.Conn, upstreamAddr string) {
 		}
 	}()
 
-	if _, err := io.Copy(conn, upstream); err != nil {
+	if err := copyStream(conn, upstream); err != nil {
 		logrus.Debugf("Error copying from upstream: %s", err)
 	}
 	if err := upstream.Close(); err != nil {
