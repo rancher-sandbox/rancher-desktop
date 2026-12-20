@@ -28,6 +28,16 @@ used with the Windows infrastructure.  It is then necessary to determine the
 fingerprint of the certificate, and set it as the `CSC_FINGERPRINT` environment
 variable before running `yarn sign`.
 
+The version used to name the signed installer (`Rancher.Desktop.Setup.<version>.msi`)
+can be passed explicitly, so that it does not need to be read from `package.json`:
+
+```powershell
+yarn sign --version 1.2.3 path\to\archive.zip
+```
+
+Setting the `RD_VERSION` environment variable has the same effect. If neither
+is given, the version recorded in the archive's `electron-builder.yml` is used.
+
 ### Generate a Test Certificate
 
 For testing purposes, we can generate a certificate locally by running the

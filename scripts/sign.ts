@@ -1,21 +1,25 @@
 /**
  * This script signs existing builds.
  *
- * Usage: yarn sign -- blahblah.zip
+ * Usage: yarn sign [--version <version>] -- blahblah.zip
  *
- * Currently, only Windows is supported; mac support is planned.
+ * On Windows, --version (or the RD_VERSION environment variable) supplies
+ * the version used to name the signed installer, so it does not need to be
+ * read from package.json; when omitted, the version recorded in the
+ * archive's electron-builder.yml is used instead.
  */
 
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 
+import { parseVersionArg } from './lib/app-version';
 import * as macos from './lib/sign-macos';
 import * as windows from './lib/sign-win32';
 
 import { extractZip } from '@/scripts/lib/download';
 
-async function signArchive(archive: string): Promise<void> {
+async function signArchive(archive: string, version?: string): Promise<void> {
   const distDir = path.join(process.cwd(), 'dist');
 
   await fs.promises.mkdir(distDir, { recursive: true });
@@ -32,7 +36,7 @@ async function signArchive(archive: string): Promise<void> {
     // Detect the archive type
     for (const file of await fs.promises.readdir(archiveDir)) {
       if (file.endsWith('.exe')) {
-        artifacts = await windows.sign(workDir);
+        artifacts = await windows.sign(workDir, version);
         break;
       }
       if (file.endsWith('.app')) {
@@ -69,15 +73,21 @@ async function computeChecksum(artifact: string) {
 }
 
 await (async() => {
-  let fileCount = 0;
+  const args = process.argv.slice(2);
+  const version = parseVersionArg(args);
+  const archives: string[] = [];
 
-  for (const path of process.argv) {
-    if (path.endsWith('.zip')) {
-      fileCount++;
-      await signArchive(path);
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--version') {
+      i++; // Skip the version value; parseVersionArg already validated it.
+    } else if (args[i].endsWith('.zip')) {
+      archives.push(args[i]);
     }
   }
-  if (fileCount < 1) {
+  if (archives.length < 1) {
     throw new Error('No files provided to sign!');
+  }
+  for (const archive of archives) {
+    await signArchive(archive, version);
   }
 })();

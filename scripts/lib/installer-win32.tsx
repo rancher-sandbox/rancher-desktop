@@ -14,6 +14,7 @@ import { extractFile } from '@electron/asar';
 import Mustache from 'mustache';
 import yaml from 'yaml';
 
+import { normalizeInstallerVersion } from './app-version';
 import buildUtils from './build-utils';
 import generateFileList from './installer-win32-gen';
 
@@ -30,17 +31,12 @@ function getPackageJson(appDir: string): Record<string, any> {
 
 /**
  * Given an unpacked application directory, return the application version.
+ * The caller-supplied version is used when given, so that naming the signed
+ * artifact does not depend on `package.json`; the version embedded in the
+ * application is only a fallback for callers that do not supply one.
  */
-function getAppVersion(appDir: string): string {
-  const packageVersion = getPackageJson(appDir).version;
-  // We have a git describe style version, 1.2.3-1234-gabcdef
-  const [, semver, offset] = /^v?(\d+\.\d+\.\d+)(?:-(\d+))?/.exec(packageVersion) ?? [];
-
-  if (!semver) {
-    throw new Error(`Could not parse version string ${ packageVersion }`);
-  }
-
-  return offset ? `${ semver }.${ offset }` : semver;
+function getAppVersion(appDir: string, version?: string): string {
+  return normalizeInstallerVersion(version ?? getPackageJson(appDir).version);
 }
 
 export async function buildCustomAction(): Promise<string> {
@@ -59,10 +55,12 @@ export async function buildCustomAction(): Promise<string> {
  * @param workDir Directory in which we can write temporary work files.
  * @param appDir Directory containing extracted application zip file.
  * @param outFile Override for the file name to emit.
+ * @param version Application version, used to name the installer; falls back
+ *                to the version embedded in the application when not given.
  * @returns The path of the built installer.
  */
-export default async function buildInstaller(workDir: string, appDir: string, outFile = ''): Promise<string> {
-  const appVersion = getAppVersion(appDir);
+export default async function buildInstaller(workDir: string, appDir: string, outFile = '', version?: string): Promise<string> {
+  const appVersion = getAppVersion(appDir, version);
 
   outFile ||= path.join(process.cwd(), 'dist', `Rancher.Desktop.Setup.${ appVersion }.msi`);
 

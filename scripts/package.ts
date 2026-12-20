@@ -229,7 +229,7 @@ class Builder {
 
     if (config.win && !process.argv.includes('--zip')) {
       // Only build installer if we're not asked not to.
-      await buildInstaller(buildUtils.distDir, appDir, installerPath);
+      await buildInstaller(buildUtils.distDir, appDir, installerPath, version);
     }
   }
 

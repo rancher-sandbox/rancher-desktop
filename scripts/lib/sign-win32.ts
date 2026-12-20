@@ -10,6 +10,8 @@ import defaults from 'lodash/defaultsDeep';
 import merge from 'lodash/merge';
 import yaml from 'yaml';
 
+import { resolveVersion } from './app-version';
+
 import { simpleSpawn } from '@/scripts/simple_process';
 
 /** signFileFn is a function that signs a single file. */
@@ -43,12 +45,19 @@ interface ElectronBuilderConfiguration {
   productName:   string;
   files?:        string[];
   win?:          Partial<typeof DEFAULT_WINDOWS_CONFIG & typeof REQUIRED_WINDOWS_CONFIG>;
-  extraMetadata: {
-    version: string;
+  extraMetadata?: {
+    version?: string;
   }
 }
 
-export async function sign(workDir: string): Promise<string[]> {
+/**
+ * Sign the unpacked Windows build in `workDir`.
+ * @param version Application version used to name the signed installer; when
+ *                not given, `RD_VERSION` and then the version recorded in
+ *                the archive's `electron-builder.yml` are used as fallbacks,
+ *                so `package.json` is never consulted for the version.
+ */
+export async function sign(workDir: string, version?: string): Promise<string[]> {
   const certFingerprint = process.env.CSC_FINGERPRINT ?? '';
   const certPassword = process.env.CSC_KEY_PASSWORD ?? '';
 
@@ -66,7 +75,12 @@ export async function sign(workDir: string): Promise<string[]> {
   const signingConfigPath = path.join(unpackedDir, 'build', 'signing-config-win.yaml');
   const signingConfigText = await fs.promises.readFile(signingConfigPath, 'utf-8');
   const signingConfig: Record<string, string[]> = yaml.parse(signingConfigText);
-  const versionedAppName = `${ config.productName } ${ config.extraMetadata.version }`;
+  const appVersion = resolveVersion(version, process.env, config.extraMetadata?.version);
+
+  if (!appVersion) {
+    throw new Error('No version provided to name the signed artifact; pass --version <version>, set RD_VERSION, or sign an archive whose electron-builder.yml records extraMetadata.version.');
+  }
+  const versionedAppName = `${ config.productName } ${ appVersion }`;
 
   config.win ??= {};
   defaults(config.win, DEFAULT_WINDOWS_CONFIG);
@@ -112,7 +126,7 @@ export async function sign(workDir: string): Promise<string[]> {
 
   await signFn(...filesToSign);
 
-  return [await buildWiX(workDir, unpackedDir, signFn)];
+  return [await buildWiX(workDir, unpackedDir, signFn, appVersion)];
 }
 
 /**
@@ -191,9 +205,9 @@ async function * findFiles(dir: string): AsyncIterable<string> {
   }
 }
 
-async function buildWiX(workDir: string, unpackedDir: string, signFn: signFileFn): Promise<string> {
+async function buildWiX(workDir: string, unpackedDir: string, signFn: signFileFn, version: string): Promise<string> {
   const buildInstaller = (await import('./installer-win32')).default;
-  const installerPath = await buildInstaller(workDir, unpackedDir);
+  const installerPath = await buildInstaller(workDir, unpackedDir, '', version);
 
   await signFn(installerPath);
 

@@ -5,6 +5,7 @@
 import fs from 'fs';
 import path from 'path';
 
+import { parseVersionArg, resolveVersion } from './lib/app-version';
 import buildInstaller, { buildCustomAction } from './lib/installer-win32';
 
 async function run() {
@@ -25,7 +26,7 @@ async function run() {
 
   await fs.promises.copyFile(customActionFile,
     path.join(appDir, path.basename(customActionFile)));
-  await buildInstaller(distDir, appDir);
+  await buildInstaller(distDir, appDir, '', resolveVersion(parseVersionArg(process.argv.slice(2))));
 }
 
 await run();
