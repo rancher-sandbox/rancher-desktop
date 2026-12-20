@@ -19,7 +19,14 @@ package utils
 import (
 	"io"
 	"net"
+	"syscall"
 )
+
+// KeepUrgentDataInline is a Control function for net.ListenConfig and
+// net.Dialer. Only Linux needs it.
+func KeepUrgentDataInline(_, _ string, _ syscall.RawConn) error {
+	return nil
+}
 
 // copyStream copies src to dst until EOF.
 func copyStream(dst, src net.Conn) error {

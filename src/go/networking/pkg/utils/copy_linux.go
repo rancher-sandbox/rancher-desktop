@@ -30,6 +30,9 @@ const (
 	readBufferSize = 64 * 1024
 	// fallbackBufferSize is used for the few reads needed next to splice.
 	fallbackBufferSize = 4 * 1024
+	// maxQueuedRetries limits how often a read that returns EAGAIN although
+	// data is queued is tried again, before waiting for more data instead.
+	maxQueuedRetries = 100
 )
 
 // copyStream copies src to dst until EOF. Between TCP connections it also
@@ -65,6 +68,9 @@ func copyTCP(dst, src *net.TCPConn, pipe *splicePipe) error {
 		return err
 	}
 	if err := setOOBInline(rawSrc); err != nil {
+		// MPTCP sockets reject SO_OOBINLINE, and MPTCP does not carry urgent
+		// data anyway. Copy such connections without looking for it.
+		_, err := io.Copy(dst, src)
 		return err
 	}
 
@@ -109,13 +115,18 @@ const (
 func receive(conn syscall.RawConn, pipe *splicePipe, buf []byte) (n int, where location, err error) {
 	var sockErr error
 	err = conn.Read(func(fd uintptr) bool {
-		if pipe != nil {
+		if pipe != nil && !pipe.unusable {
 			n, sockErr = pipe.fillFrom(int(fd))
 			if n > 0 {
 				where = inPipe
 				return true
 			}
-			if sockErr != nil && !errors.Is(sockErr, unix.EAGAIN) {
+			switch {
+			case errors.Is(sockErr, unix.EINVAL):
+				// The socket does not support splice. Read from it instead,
+				// as Go's own splice does.
+				pipe.unusable = true
+			case sockErr != nil && !errors.Is(sockErr, unix.EAGAIN):
 				return true
 			}
 			// EAGAIN means no data or an urgent byte, and 0 means EOF or an
@@ -145,7 +156,7 @@ func receive(conn syscall.RawConn, pipe *splicePipe, buf []byte) (n int, where l
 func readToMark(fd int, buf []byte) (n int, urgent bool, err error) {
 	// Look for the mark only once there is data to read. Otherwise an urgent
 	// byte could arrive between the check and the read, and go unnoticed.
-	n, err = retryEINTR(func() (int, error) {
+	n, err = retryWhileQueued(fd, func() (int, error) {
 		n, _, err := unix.Recvfrom(fd, buf[:1], unix.MSG_PEEK|unix.MSG_DONTWAIT)
 		return n, err
 	})
@@ -160,34 +171,76 @@ func readToMark(fd int, buf []byte) (n int, urgent bool, err error) {
 		buf = buf[:1]
 	}
 	// If the mark is further ahead, the kernel ends this read in front of it.
-	n, err = retryEINTR(func() (int, error) { return unix.Read(fd, buf) })
+	n, err = retryWhileQueued(fd, func() (int, error) { return unix.Read(fd, buf) })
 	return n, mark != 0, err
 }
 
-// setOOBInline keeps urgent bytes at their place in the stream. It applies to
-// bytes that have already arrived too, as long as they have not been read.
+// retryWhileQueued calls f again while it fails with EAGAIN although data is
+// queued. At the urgent mark, a non-blocking read returns EAGAIN if a signal is
+// pending, and the Go runtime uses signals for preemption. Waiting for the
+// socket to become readable would then wait for more data.
+func retryWhileQueued(fd int, f func() (int, error)) (int, error) {
+	for range maxQueuedRetries {
+		n, err := retryEINTR(f)
+		if !errors.Is(err, unix.EAGAIN) {
+			return n, err
+		}
+		if queued, err := unix.IoctlGetInt(fd, unix.SIOCINQ); err != nil || queued == 0 {
+			break
+		}
+	}
+	return retryEINTR(f)
+}
+
+// KeepUrgentDataInline is a Control function for net.ListenConfig and
+// net.Dialer. It sets SO_OOBINLINE on a socket before data can arrive, so that
+// copyStream forwards every urgent byte: without the option, an urgent byte
+// that is next to be read is dropped when another urgent byte arrives.
+// Accepted sockets inherit the option from a TCP listener, but not from an
+// MPTCP listener, which rejects it. Go creates MPTCP listeners by default where
+// the kernel supports MPTCP; the stock WSL kernel does not. Errors are ignored,
+// as copyStream sets the option again and copies sockets that reject it
+// without it.
+func KeepUrgentDataInline(_, _ string, conn syscall.RawConn) error {
+	_ = setOOBInline(conn)
+	return nil
+}
+
+// setOOBInline keeps urgent bytes at their place in the stream. It also applies
+// to bytes that have already arrived, as long as they have not been read,
+// except for an urgent byte that the kernel has already dropped. See
+// KeepUrgentDataInline.
 func setOOBInline(conn syscall.RawConn) error {
 	var sockErr error
-	err := conn.Control(func(fd uintptr) {
+	if err := conn.Control(func(fd uintptr) {
 		sockErr = unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_OOBINLINE, 1)
-	})
-	return errors.Join(err, sockErr)
+	}); err != nil {
+		return err
+	}
+	return sockErr
 }
 
 // sendUrgent sends a single byte as urgent data.
 func sendUrgent(conn syscall.RawConn, b []byte) error {
 	var sockErr error
-	err := conn.Write(func(fd uintptr) bool {
+	if err := conn.Write(func(fd uintptr) bool {
 		_, sockErr = retryEINTR(func() (int, error) {
 			return unix.SendmsgN(int(fd), b, nil, nil, unix.MSG_OOB|unix.MSG_NOSIGNAL|unix.MSG_DONTWAIT)
 		})
 		return !errors.Is(sockErr, unix.EAGAIN)
-	})
-	return errors.Join(err, sockErr)
+	}); err != nil {
+		// sockErr can be an EAGAIN from before the poller failed.
+		return err
+	}
+	return sockErr
 }
 
 // splicePipe is the pipe that splice(2) needs between two sockets.
-type splicePipe struct{ r, w int }
+type splicePipe struct {
+	r, w int
+	// unusable is set once splice has rejected the socket.
+	unusable bool
+}
 
 func newSplicePipe() (*splicePipe, error) {
 	var fds [2]int
@@ -235,7 +288,11 @@ func (p *splicePipe) drainTo(conn syscall.RawConn, n int) error {
 		}
 		return true
 	})
-	return errors.Join(err, sockErr)
+	if err != nil {
+		// sockErr can be an EAGAIN from before the poller failed.
+		return err
+	}
+	return sockErr
 }
 
 func retryEINTR(f func() (int, error)) (int, error) {

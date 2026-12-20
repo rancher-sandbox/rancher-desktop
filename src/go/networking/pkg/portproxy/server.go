@@ -58,7 +58,7 @@ func NewPortProxy(ctx context.Context, listener net.Listener, cfg *ProxyConfig) 
 		config:          cfg,
 		listener:        listener,
 		quit:            make(chan struct{}),
-		listenerConfig:  net.ListenConfig{},
+		listenerConfig:  net.ListenConfig{Control: utils.KeepUrgentDataInline},
 		activeListeners: make(map[int]net.Listener),
 		activeUDPConns:  make(map[int]*net.UDPConn),
 	}

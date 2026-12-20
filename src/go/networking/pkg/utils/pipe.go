@@ -25,6 +25,7 @@ import (
 func Pipe(ctx context.Context, conn net.Conn, upstreamAddr string) {
 	dialer := net.Dialer{
 		Timeout: 5 * time.Second,
+		Control: KeepUrgentDataInline,
 	}
 	upstream, err := dialer.DialContext(ctx, "tcp", upstreamAddr)
 	if err != nil {
