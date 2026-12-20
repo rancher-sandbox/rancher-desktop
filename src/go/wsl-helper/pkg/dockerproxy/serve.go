@@ -47,6 +47,10 @@ type RequestContextValue map[interface{}]interface{}
 // requestContext is the context key for requestContextValue
 var requestContext = requestContextKeyType{}
 
+// canonicalIDKey is the RequestContextValue key for the long container ID that
+// was resolved while munging the request.
+type canonicalIDKey struct{}
+
 type containerInspectResponseBody struct {
 	ID string `json:"Id"`
 }
@@ -183,6 +187,8 @@ func (m *requestMunger) MungeRequest(req *http.Request, dialer func(ctx context.
 		return nil
 	}
 
+	contextValue, _ := req.Context().Value(requestContext).(*RequestContextValue)
+
 	// ensure id is always the long container id
 	id, ok := templates["id"]
 	if ok {
@@ -191,10 +197,12 @@ func (m *requestMunger) MungeRequest(req *http.Request, dialer func(ctx context.
 			logEntry.WithField("id", id).WithError(err).Error("unable to resolve container id")
 		} else {
 			templates["id"] = inspect.ID
+			if contextValue != nil {
+				(*contextValue)[canonicalIDKey{}] = inspect.ID
+			}
 		}
 	}
 
-	contextValue, _ := req.Context().Value(requestContext).(*RequestContextValue)
 	logEntry.Debug("calling request munger")
 	err := munger(req, contextValue, templates)
 	if err != nil {
@@ -224,18 +232,28 @@ func (m *requestMunger) MungeResponse(resp *http.Response, dialer func(ctx conte
 		return nil
 	}
 
+	contextValue, _ := resp.Request.Context().Value(requestContext).(*RequestContextValue)
+
 	// ensure id is always the long container id
 	id, ok := templates["id"]
 	if ok {
-		inspect, err := m.CanonicalizeContainerID(resp.Request, id, dialer)
-		if err != nil {
+		// Reuse the ID from the request phase if we have it: dockerd may keep
+		// the container locked until the response body has been read (e.g. for
+		// GET /containers/{id}/archive), so inspecting it now would deadlock.
+		var longID string
+		var resolved bool
+		if contextValue != nil {
+			longID, resolved = (*contextValue)[canonicalIDKey{}].(string)
+		}
+		if resolved {
+			templates["id"] = longID
+		} else if inspect, err := m.CanonicalizeContainerID(resp.Request, id, dialer); err != nil {
 			logEntry.WithField("id", id).WithError(err).Error("unable to resolve container id")
 		} else {
 			templates["id"] = inspect.ID
 		}
 	}
 
-	contextValue, _ := resp.Request.Context().Value(requestContext).(*RequestContextValue)
 	logEntry.Debug("calling response munger")
 	err := munger(resp, contextValue, templates)
 	if err != nil {
