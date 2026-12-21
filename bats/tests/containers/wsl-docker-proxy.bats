@@ -27,6 +27,12 @@ assert_copied() { # <file>
     assert_output "${expected}  ${BATS_TEST_TMPDIR}/${file}"
 }
 
+# The proxy runs as root and records its bind mounts in root's home.
+bind_mount_state() {
+    wsl.exe --distribution "${WSL_DISTRO_NAME}" --user root --exec \
+        cat /root/.local/state/rancher-desktop/docker-binds.json
+}
+
 @test 'factory reset' {
     factory_reset
 }
@@ -53,4 +59,18 @@ assert_copied() { # <file>
 
 @test 'docker cp copies a large file out of a container' {
     assert_copied large
+}
+
+@test 'docker rm removes the container from the proxy bind mount state' {
+    run -0 --separate-stderr "${WSL_DOCKER[@]}" create --name docker-rm --volume "${BATS_TEST_TMPDIR}:/mnt" "${IMAGE_BUSYBOX}" true
+    id=${output}
+    run -0 --separate-stderr bind_mount_state
+    assert_output
+    run -0 jq_output '.[].ContainerId'
+    assert_output --partial "${id}"
+    "${WSL_DOCKER[@]}" rm docker-rm
+    run -0 --separate-stderr bind_mount_state
+    assert_output
+    run -0 jq_output '.[].ContainerId'
+    refute_output --partial "${id}"
 }

@@ -188,8 +188,11 @@ func (m *requestMunger) MungeRequest(req *http.Request, dialer func(ctx context.
 	}
 	munger, templates := mapping.getRequestMunger(requestPath)
 	if munger == nil {
-		logEntry.Debug("request munger not found")
-		return nil
+		// Without a request munger, the response munger may still need the
+		// long ID. Resolve it now and keep it for the response phase,
+		// because after DELETE /containers/{id} the container no longer
+		// exists.
+		_, templates = mapping.getResponseMunger(requestPath)
 	}
 
 	contextValue, _ := req.Context().Value(requestContext).(*RequestContextValue)
@@ -213,6 +216,11 @@ func (m *requestMunger) MungeRequest(req *http.Request, dialer func(ctx context.
 		if contextValue != nil {
 			(*contextValue)[canonicalIDKey{}] = templates["id"]
 		}
+	}
+
+	if munger == nil {
+		logEntry.Debug("request munger not found")
+		return nil
 	}
 
 	logEntry.Debug("calling request munger")

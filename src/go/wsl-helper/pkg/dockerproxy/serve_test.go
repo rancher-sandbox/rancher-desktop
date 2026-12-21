@@ -72,6 +72,45 @@ func TestMungeResponseReusesContainerID(t *testing.T) {
 	assert.Equal(t, int32(1), inspectCount.Load())
 }
 
+func TestMungeResponseUsesIDResolvedBeforeDelete(t *testing.T) {
+	isolateMungers(t)
+	const apiPath = "/test-delete/{id}"
+	const longID = "0123456789abcdef"
+
+	var deleted atomic.Bool
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if deleted.Load() {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"message":"No such container: name"}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"Id":"`+longID+`"}`)
+	}))
+	defer backend.Close()
+	dialer := func(ctx context.Context) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "tcp", backend.Listener.Addr().String())
+	}
+
+	var responseID string
+	RegisterResponseMunger(http.MethodDelete, apiPath, func(_ *http.Response, _ *RequestContextValue, templates map[string]string) error {
+		responseID = templates["id"]
+		return nil
+	})
+
+	ctx := context.WithValue(context.Background(), requestContext, &RequestContextValue{})
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete,
+		"http://proxy.invalid/v1.41.0/test-delete/name", http.NoBody)
+	require.NoError(t, err)
+
+	munger := newRequestMunger()
+	require.NoError(t, munger.MungeRequest(req, dialer))
+	deleted.Store(true)
+	resp := &http.Response{Request: req, Body: io.NopCloser(strings.NewReader(""))}
+	require.NoError(t, munger.MungeResponse(resp, dialer))
+
+	assert.Equal(t, longID, responseID)
+}
+
 func TestMungeKeepsIDWhenInspectFails(t *testing.T) {
 	t.Run("missing container", func(t *testing.T) {
 		testMungeKeepsID(t, http.StatusNotFound, nil)
