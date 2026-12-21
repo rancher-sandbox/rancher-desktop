@@ -248,7 +248,7 @@ func (m *requestMunger) MungeResponse(resp *http.Response, dialer func(ctx conte
 	}
 	munger, templates := mapping.getResponseMunger(requestPath)
 	if munger == nil {
-		logEntry.Debug("request munger not found")
+		logEntry.Debug("response munger not found")
 		return nil
 	}
 
