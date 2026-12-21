@@ -1,6 +1,6 @@
 module github.com/rancher-sandbox/rancher-desktop/src/go/wsl-helper
 
-go 1.26.0
+go 1.27.0
 
 require (
 	github.com/Microsoft/go-winio v0.6.4
@@ -14,7 +14,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/sys v0.51.0
 	gopkg.in/yaml.v3 v3.0.1
-	k8s.io/client-go v0.37.4
+	k8s.io/client-go v0.38.0
 )
 
 require (
