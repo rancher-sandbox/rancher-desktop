@@ -21,6 +21,7 @@ package dockerproxy
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -47,9 +48,13 @@ type RequestContextValue map[interface{}]interface{}
 // requestContext is the context key for requestContextValue
 var requestContext = requestContextKeyType{}
 
-// canonicalIDKey is the RequestContextValue key for the long container ID that
-// was resolved while munging the request.
+// canonicalIDKey is the RequestContextValue key for the container ID from the
+// request phase. That is the long ID, or the name or ID from the request path
+// if the lookup failed.
 type canonicalIDKey struct{}
+
+// errContainerNotFound means that dockerd doesn't know the container.
+var errContainerNotFound = errors.New("no such container")
 
 type containerInspectResponseBody struct {
 	ID string `json:"Id"`
@@ -189,17 +194,24 @@ func (m *requestMunger) MungeRequest(req *http.Request, dialer func(ctx context.
 
 	contextValue, _ := req.Context().Value(requestContext).(*RequestContextValue)
 
-	// ensure id is always the long container id
+	// use the long container id, unless the lookup fails
 	id, ok := templates["id"]
 	if ok {
 		inspect, err := m.CanonicalizeContainerID(req, id, dialer)
 		if err != nil {
-			logEntry.WithField("id", id).WithError(err).Error("unable to resolve container id")
+			level := logrus.ErrorLevel
+			if errors.Is(err, errContainerNotFound) {
+				// dockerd reports the missing container to the client.
+				level = logrus.DebugLevel
+			}
+			logEntry.WithField("id", id).WithError(err).Log(level, "unable to resolve container id")
 		} else {
 			templates["id"] = inspect.ID
-			if contextValue != nil {
-				(*contextValue)[canonicalIDKey{}] = inspect.ID
-			}
+		}
+		// The response phase reuses this ID, even after a failed lookup, so
+		// that it doesn't inspect the container again.
+		if contextValue != nil {
+			(*contextValue)[canonicalIDKey{}] = templates["id"]
 		}
 	}
 
@@ -234,19 +246,19 @@ func (m *requestMunger) MungeResponse(resp *http.Response, dialer func(ctx conte
 
 	contextValue, _ := resp.Request.Context().Value(requestContext).(*RequestContextValue)
 
-	// ensure id is always the long container id
+	// use the long container id, unless the lookup fails
 	id, ok := templates["id"]
 	if ok {
 		// Reuse the ID from the request phase if we have it: dockerd may keep
 		// the container locked until the response body has been read (e.g. for
 		// GET /containers/{id}/archive), so inspecting it now would deadlock.
-		var longID string
-		var resolved bool
+		var requestID string
+		var stored bool
 		if contextValue != nil {
-			longID, resolved = (*contextValue)[canonicalIDKey{}].(string)
+			requestID, stored = (*contextValue)[canonicalIDKey{}].(string)
 		}
-		if resolved {
-			templates["id"] = longID
+		if stored {
+			templates["id"] = requestID
 		} else if inspect, err := m.CanonicalizeContainerID(resp.Request, id, dialer); err != nil {
 			logEntry.WithField("id", id).WithError(err).Error("unable to resolve container id")
 		} else {
@@ -294,6 +306,12 @@ func (m *requestMunger) CanonicalizeContainerID(req *http.Request, id string, di
 		return nil, err
 	}
 	defer inspectResponse.Body.Close()
+	if inspectResponse.StatusCode == http.StatusNotFound {
+		return nil, errContainerNotFound
+	}
+	if inspectResponse.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("could not inspect container %s: %s", id, inspectResponse.Status)
+	}
 
 	// parse response as json
 	body := containerInspectResponseBody{}
