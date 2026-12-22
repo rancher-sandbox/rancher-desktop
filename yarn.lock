@@ -4388,10 +4388,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/which@npm:3.0.4":
-  version: 3.0.4
-  resolution: "@types/which@npm:3.0.4"
-  checksum: 10c0/036e4cb243ebfd5cf4893be2ab3b9a60a22368811c1f1c78fb8fc70cadc274024282d04b8d7c0948268372600003252d84e2d3a5e064014a543a5da235c5989d
+"@types/which@npm:3.0.5":
+  version: 3.0.5
+  resolution: "@types/which@npm:3.0.5"
+  checksum: 10c0/2c3d717b45eac24b8e84442a2be31fb633fe1be265259ca0cc813a4ca83711d0bbefeaf97fa86325e6535fc041efa4882c51aafe9f02031e8edc423b81b39234
   languageName: node
   linkType: hard
 
@@ -14846,7 +14846,7 @@ __metadata:
     "@types/ps-tree": "npm:1.1.6"
     "@types/semver": "npm:7.8.0"
     "@types/unzipper": "npm:0.10.11"
-    "@types/which": "npm:3.0.4"
+    "@types/which": "npm:3.0.5"
     "@vue/cli-plugin-babel": "npm:5.0.9"
     "@vue/cli-plugin-router": "npm:5.0.9"
     "@vue/cli-plugin-vuex": "npm:5.0.9"
