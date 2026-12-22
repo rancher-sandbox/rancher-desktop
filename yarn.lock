@@ -9030,14 +9030,12 @@ __metadata:
   linkType: hard
 
 "es-toolkit@npm:^1.39.7":
-  version: 1.39.10
-  resolution: "es-toolkit@npm:1.39.10"
+  version: 1.54.0
+  resolution: "es-toolkit@npm:1.54.0"
   dependenciesMeta:
-    "@trivago/prettier-plugin-sort-imports@4.3.0":
+    vitepress-plugin-sandpack@1.1.4:
       unplugged: true
-    prettier-plugin-sort-re-exports@0.0.1:
-      unplugged: true
-  checksum: 10c0/244dd6be25bc8c7af9f085f5b9aae08169eca760fc7d4735020f8f711b6a572e0bf205400326fa85a7924e20747d315756dba1b3a5f0d2887231374ec3651a98
+  checksum: 10c0/9f286c21f58f74a1085dfe404999a3faa0795bfd21ccd8676131326e4b51d65831b652015f2a4a5e61154eab4a86b84e2d2a384167d68e869d21345044ee800b
   languageName: node
   linkType: hard
 
