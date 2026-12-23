@@ -19,9 +19,10 @@ get_runtime_classes() {
     fi
 
     local rtc=$output
-    run jq '.items | length' <<<"$rtc"
+    # k3s applies manifests in alphabetical order, so once it has created the
+    # "bats" class from zzzz-bats.yaml, all the other classes exist too.
+    run jq --exit-status 'any(.items[]; .metadata.name == "bats")' <<<"$rtc"
     assert_success
-    ((output > 0))
     echo "$rtc"
 }
 
