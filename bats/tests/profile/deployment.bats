@@ -11,7 +11,7 @@ local_setup() {
     ALLOWED_EXTENSION_TAG="0.0.7"
     FORBIDDEN_EXTENSION_TAG="0.0.5"
     FORBIDDEN_EXTENSION="ignatandrei/blockly-automation" # spellcheck-ignore-line
-    KUBERNETES_RANDOM_VERSION="1.29.5"
+    KUBERNETES_RANDOM_VERSION="1.34.5"
 
     # profile settings should be the opposite of the default config
     if using_docker; then
@@ -22,7 +22,7 @@ local_setup() {
     DEFAULTS_START_IN_BACKGROUND=true
     DEFAULTS_KUBERNETES_VERSION="$RD_KUBERNETES_VERSION"
 
-    LOCKED_KUBERNETES_VERSION="1.27.3"
+    LOCKED_KUBERNETES_VERSION="1.33.2"
     LOCKED_ALLOWED_IMAGES_ENABLED=true
     LOCKED_ALLOWED_IMAGES_PATTERNS=("$ALLOWED_EXTENSION_NAME" "$IMAGE_NGINX")
     LOCKED_EXTENSIONS_ALLOWED_ENABLED=true

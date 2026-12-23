@@ -16,7 +16,7 @@ describe('StatusBar.vue', () => {
       computed: {
         ...StatusBar.computed,
         getPreferences: jest.fn().mockReturnValue({
-          kubernetes:      { version: '1.27.7', enabled: true },
+          kubernetes:      { version: '1.33.7', enabled: true },
           containerEngine: { name: 'containerd' },
         }),
       },
@@ -48,7 +48,7 @@ describe('StatusBar.vue', () => {
     const props = wrapper.getComponent({ ref: 'kubernetesVersion' }).props();
 
     expect(props.data.label.bar).toBe('product.kubernetesVersion');
-    expect(props.data.value).toBe('1.27.7');
+    expect(props.data.value).toBe('1.33.7');
     expect(props.icon).toBeTruthy();
     expect(props.subComponent).toBeFalsy();
   });
