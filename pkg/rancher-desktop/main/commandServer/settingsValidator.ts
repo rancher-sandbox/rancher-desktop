@@ -623,6 +623,13 @@ export default class SettingsValidator {
   }
 
   protected checkKubernetesVersion(mergedSettings: Settings, currentValue: string, desiredVersion: string, errors: string[], _: string): boolean {
+    // The preferences dialog submits every setting. While Kubernetes is disabled,
+    // the stored version may no longer be available, and that must not block
+    // changes to other settings.
+    if (!mergedSettings.kubernetes.enabled && currentValue === desiredVersion) {
+      return false;
+    }
+
     /**
      * desiredVersion can be an empty string when Kubernetes is disabled, but otherwise it must be a valid version.
     */

@@ -470,6 +470,16 @@ describe('SettingsValidator', () => {
       });
     });
 
+    it.each([
+      { enabled: false, errors: [] },
+      { enabled: true, errors: ['Kubernetes version "3.2.1" not found.'] },
+    ])('should check an unchanged unknown version only when enabled: $enabled', ({ enabled, errors: expected }) => {
+      const current = _.merge({}, cfg, { kubernetes: { version: '3.2.1', enabled } });
+      const [needToUpdate, errors] = subject.validateSettings(current, current);
+
+      expect({ needToUpdate, errors }).toEqual({ needToUpdate: false, errors: expected });
+    });
+
     it('should normalize the version', () => {
       const [needToUpdate, errors] = subject.validateSettings(
         cfg,
