@@ -15,7 +15,6 @@ import LimaBackend, { Action } from '../lima';
 import DOCKER_LOAD_AIRGAP_IMAGES_SCRIPT from '@pkg/assets/scripts/docker-load-airgap-images';
 import INSTALL_K3S_SCRIPT from '@pkg/assets/scripts/install-k3s';
 import LOGROTATE_K3S_SCRIPT from '@pkg/assets/scripts/logrotate-k3s';
-import SERVICE_CRI_DOCKERD_SCRIPT from '@pkg/assets/scripts/service-cri-dockerd.initd';
 import SERVICE_K3S_SCRIPT from '@pkg/assets/scripts/service-k3s.initd';
 import * as K8s from '@pkg/backend/k8s';
 import { KubeClient } from '@pkg/backend/kube/client';
@@ -139,7 +138,7 @@ export default class LimaKubernetesBackend extends events.EventEmitter implement
   async install(config: BackendSettings, desiredVersion: semver.SemVer, allowSudo: boolean) {
     await this.progressTracker.action(t('progress.installingK3s'), 50, async() => {
       const promises: Promise<void>[] = [];
-      promises.push(this.writeServiceScript(config, desiredVersion, allowSudo));
+      promises.push(this.writeServiceScript(config, allowSudo));
 
       promises.push((async() => {
         // installK3s removes old config and makes sure the directories are recreated;
@@ -369,15 +368,12 @@ export default class LimaKubernetesBackend extends events.EventEmitter implement
   /**
    * Write the openrc script for k3s.
    */
-  protected async writeServiceScript(cfg: BackendSettings, desiredVersion: semver.SemVer, allowSudo: boolean) {
-    const allPlatformsThresholdVersion = '1.31.0';
+  protected async writeServiceScript(cfg: BackendSettings, allowSudo: boolean) {
     const config: Record<string, string> = {
       PORT:            this.desiredPort.toString(),
       ENGINE:          cfg.containerEngine.name ?? ContainerEngine.NONE,
       ADDITIONAL_ARGS: `--node-ip ${ await this.vm.ipAddress }`,
       LOG_DIR:         paths.logs,
-      USE_CRI_DOCKERD: BackendHelper.requiresCRIDockerd(cfg.containerEngine.name, desiredVersion.version).toString(),
-      ALLPLATFORMS:    semver.lt(desiredVersion, allPlatformsThresholdVersion) ? '--all-platforms' : '',
     };
 
     // The VM's DHCP leases can include the host network's DNS search domains;
@@ -403,11 +399,6 @@ export default class LimaKubernetesBackend extends events.EventEmitter implement
     if (cfg.application.debug) {
       config.ADDITIONAL_ARGS += ' --debug';
     }
-    await this.vm.writeFile('/etc/init.d/cri-dockerd', SERVICE_CRI_DOCKERD_SCRIPT, 0o755);
-    await this.vm.writeConf('cri-dockerd', {
-      LOG_DIR: paths.logs,
-      ENGINE:  cfg.containerEngine.name ?? ContainerEngine.NONE,
-    });
     await this.vm.writeFile('/usr/local/bin/docker-load-airgap-images', DOCKER_LOAD_AIRGAP_IMAGES_SCRIPT, 0o755);
     await this.vm.writeFile('/etc/init.d/k3s', SERVICE_K3S_SCRIPT, 0o755);
     await this.vm.writeConf('k3s', config);

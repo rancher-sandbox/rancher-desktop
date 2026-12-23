@@ -70,8 +70,8 @@ test.describe('Locked fields', () => {
   }
 
   test.describe.configure({ mode: 'serial' });
-  const lockedK8sVersion = '1.26.3';
-  const proposedK8sVersion = '1.26.1';
+  const lockedK8sVersion = '1.33.3';
+  const proposedK8sVersion = '1.33.1';
 
   test.beforeAll(async() => {
     await tool('rdctl', 'reset', '--factory', '--verbose');

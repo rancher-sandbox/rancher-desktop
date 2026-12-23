@@ -27,7 +27,7 @@ const cfg = _.merge(
   {},
   settings.defaultSettings,
   {
-    kubernetes:  { version: '1.29.4' },
+    kubernetes:  { version: '1.33.4' },
     application: { pathManagementStrategy: PathManagementStrategy.Manual },
   });
 
@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 cfg.virtualMachine.memoryInGB ||= getDefaultMemory();
-subject.k8sVersions = ['1.29.4', '1.0.0'];
+subject.k8sVersions = ['1.33.4', '1.0.0'];
 describe('SettingsValidator', () => {
   it('should do nothing when given existing settings', () => {
     const [needToUpdate, errors] = subject.validateSettings(cfg, cfg);
@@ -468,6 +468,16 @@ describe('SettingsValidator', () => {
         errors:       [`Kubernetes version "3.2.1" not found.`],
         isFatal:      false,
       });
+    });
+
+    it.each([
+      { enabled: false, errors: [] },
+      { enabled: true, errors: ['Kubernetes version "3.2.1" not found.'] },
+    ])('should check an unchanged unknown version only when enabled: $enabled', ({ enabled, errors: expected }) => {
+      const current = _.merge({}, cfg, { kubernetes: { version: '3.2.1', enabled } });
+      const [needToUpdate, errors] = subject.validateSettings(current, current);
+
+      expect({ needToUpdate, errors }).toEqual({ needToUpdate: false, errors: expected });
     });
 
     it('should normalize the version', () => {

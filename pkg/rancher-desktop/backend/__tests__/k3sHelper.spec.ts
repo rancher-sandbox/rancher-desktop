@@ -474,6 +474,16 @@ describe(K3sHelper, () => {
     });
   });
 
+  test('selectClosestImage ignores cached versions below the minimum', async() => {
+    const readdir = jest.spyOn(fs.promises, 'readdir').mockResolvedValue(['v1.2.9+k3s1'] as any);
+
+    try {
+      await expect(K3sHelper.selectClosestImage(new semver.SemVer('v1.99.3+k3s4'))).rejects.toThrow(NoCachedK3sVersionsError);
+    } finally {
+      readdir.mockRestore();
+    }
+  });
+
   describe('uninstallHelmChart', () => {
     it('should leave the -crd chart for k3s to delete', async() => {
       const chart = (name: string, owner: string) => ({

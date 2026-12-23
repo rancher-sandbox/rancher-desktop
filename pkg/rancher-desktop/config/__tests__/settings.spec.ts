@@ -115,7 +115,7 @@ describe('settings', () => {
       name:              'moby',
     },
     kubernetes: {
-      version: '1.29.15',
+      version: '1.33.13',
       enabled: true,
     },
     WSL: {
@@ -155,7 +155,7 @@ describe('settings', () => {
     version:         11,
     ignoreThis:      { soups: ['beautiful', 'vichyssoise'] },
     containerEngine: { name: 'moby' },
-    kubernetes:      { version: '1.25.9' },
+    kubernetes:      { version: '1.32.9' },
   };
   const lockedProfile = {
     version:         11,
@@ -166,7 +166,7 @@ describe('settings', () => {
         patterns: ['nginx', 'alpine'],
       },
     },
-    kubernetes: { version: '1.25.9' },
+    kubernetes: { version: '1.32.9' },
   };
   const unlockedJSONProfile = JSON.stringify(unlockedProfile);
   const lockedJSONProfile = JSON.stringify(lockedProfile);
@@ -371,7 +371,7 @@ describe('settings', () => {
               experimental: {
               },
               kubernetes: {
-                version: '1.25.9',
+                version: '1.32.9',
               },
             };
 

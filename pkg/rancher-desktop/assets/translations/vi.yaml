@@ -1199,8 +1199,6 @@ progress:
   installingKubernetes: Đang cài đặt Kubernetes
   # @source Kubernetes components
   kubernetesComponents: Các thành phần Kubernetes
-  # @source Kubernetes dockerd compatibility
-  kubernetesDockerCompatibility: Khả năng tương thích giữa Kubernetes và dockerd
   # @source Mounting WSL data
   mountingWslData: Đang gắn kết dữ liệu WSL
   # @source Preparing to start

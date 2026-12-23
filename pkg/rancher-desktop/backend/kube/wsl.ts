@@ -217,7 +217,7 @@ export default class WSLKubernetesBackend extends events.EventEmitter implements
     }
     this.cfg = config;
 
-    // Clean up kubernetes cgroups before we start, as Kubernetes 1.31.0+ fails
+    // Clean up kubernetes cgroups before we start, as Kubernetes fails
     // to start if these are left over.  We need to remove all cgroups named
     // "kubepods" as well as their descendants (which are expected to all be
     // empty).

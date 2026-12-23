@@ -23,12 +23,8 @@ fi
 
 # ENGINE configuration variable is either "moby" or "containerd"
 ENGINE="${ENGINE:-containerd}"
-USE_CRI_DOCKERD="${USE_CRI_DOCKERD:-false}"
 
 depend() {
-  if [ "${USE_CRI_DOCKERD}" == "true" ]; then
-      need cri-dockerd
-  fi
   after network-online
   want cgroups
 }
@@ -57,9 +53,9 @@ start_pre() {
     fi
   else
     if [ -f ${IMAGEPATH}.tar.zst ]; then
-      nerdctl --namespace k8s.io load ${ALLPLATFORMS} --input ${IMAGEPATH}.tar.zst
+      nerdctl --namespace k8s.io load --input ${IMAGEPATH}.tar.zst
     elif [ -f ${IMAGEPATH}.tar ]; then
-      nerdctl --namespace k8s.io load ${ALLPLATFORMS} --input ${IMAGEPATH}.tar
+      nerdctl --namespace k8s.io load --input ${IMAGEPATH}.tar
     fi
   fi
 }
@@ -69,11 +65,7 @@ name=k3s
 command=/usr/local/bin/k3s
 command_args="server --https-listen-port ${PORT} ${ADDITIONAL_ARGS:-}"
 if [ "${ENGINE}" == "moby" ]; then
-  if [ "${USE_CRI_DOCKERD}" == "true" ]; then
-    command_args="${command_args} --container-runtime-endpoint /run/cri-dockerd.sock"
-  else
-    command_args="${command_args} --docker"
-  fi
+  command_args="${command_args} --docker"
 elif [ "${ENGINE}" == "containerd" ]; then
   command_args="${command_args} --container-runtime-endpoint /run/k3s/containerd/containerd.sock"
 fi

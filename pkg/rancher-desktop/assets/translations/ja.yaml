@@ -1216,8 +1216,6 @@ progress:
   installingKubernetes: Kubernetes をインストールしています
   # @source Kubernetes components
   kubernetesComponents: Kubernetes コンポーネント
-  # @source Kubernetes dockerd compatibility
-  kubernetesDockerCompatibility: Kubernetes と dockerd の互換性
   # @source Mounting WSL data
   mountingWslData: WSL データをマウントしています
   # @source Preparing to start

@@ -1240,8 +1240,6 @@ progress:
   installingKubernetes: Installation de Kubernetes
   # @source Kubernetes components
   kubernetesComponents: Composants Kubernetes
-  # @source Kubernetes dockerd compatibility
-  kubernetesDockerCompatibility: Compatibilité de Kubernetes avec dockerd
   # @source Mounting WSL data
   mountingWslData: Montage des données WSL
   # @source Preparing to start

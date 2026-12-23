@@ -154,7 +154,7 @@ export default class K3sHelper extends events.EventEmitter {
   protected readonly releaseApiAccept = 'application/vnd.github.v3+json';
   protected readonly resourcesPath = path.join(paths.resources, 'k3s-versions.json');
   protected readonly cachePath = path.join(paths.cache, 'k3s-versions.json');
-  protected readonly minimumVersion = new semver.SemVer('1.25.3');
+  protected static readonly minimumVersion = new semver.SemVer('1.32.0');
   /**
    * versionFromChannel is a mapping from the channel name to the latest (short)
    * version in that channel.
@@ -207,7 +207,7 @@ export default class K3sHelper extends events.EventEmitter {
       for (const versionString of cacheData.versions) {
         const version = semver.parse(versionString);
 
-        if (version && semver.gte(version, this.minimumVersion)) {
+        if (version && semver.gte(version, K3sHelper.minimumVersion)) {
           this.versions[version.version] = new SemanticVersionEntry(version);
         }
       }
@@ -299,8 +299,8 @@ export default class K3sHelper extends events.EventEmitter {
 
       return true;
     }
-    if (version.compare(this.minimumVersion) < 0) {
-      console.log(`Version ${ version } is less than the minimum ${ this.minimumVersion }, skipping.`);
+    if (version.compare(K3sHelper.minimumVersion) < 0) {
+      console.log(`Version ${ version } is less than the minimum ${ K3sHelper.minimumVersion }, skipping.`);
 
       // We may have new patch versions for really old releases; fetch more.
       return true;
@@ -651,7 +651,7 @@ export default class K3sHelper extends events.EventEmitter {
   };
 
   /**
-   * Find the cached version closest to the desired version.
+   * Find the supported cached version closest to the desired version.
    * @param desiredVersion The semver of the version of k3s the system would prefer to use,
    *                       with a '+k3s###' suffix
    * @returns A semver of the version to use, also with a '+k3s###' suffix
@@ -659,7 +659,8 @@ export default class K3sHelper extends events.EventEmitter {
   static async selectClosestImage(desiredVersion: semver.SemVer): Promise<semver.SemVer> {
     const cacheDir = path.join(paths.cache, 'k3s');
     const k3sFilenames = (await fs.promises.readdir(cacheDir))
-      .filter(dirname => /^v\d+\.\d+\.\d+\+k3s\d+$/.test(dirname));
+      .filter(dirname => /^v\d+\.\d+\.\d+\+k3s\d+$/.test(dirname))
+      .filter(dirname => semver.gte(dirname, this.minimumVersion));
 
     return this.selectClosestSemVer(desiredVersion, k3sFilenames);
   }
