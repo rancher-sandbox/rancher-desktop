@@ -1262,8 +1262,6 @@ progress:
   installingKubernetes: 正在安装 Kubernetes
   # @source Kubernetes components
   kubernetesComponents: Kubernetes 组件
-  # @source Kubernetes dockerd compatibility
-  kubernetesDockerCompatibility: Kubernetes dockerd 兼容性
   # @source Mounting WSL data
   mountingWslData: 正在挂载 WSL 数据
   # @source Preparing to start

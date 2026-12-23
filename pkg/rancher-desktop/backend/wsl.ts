@@ -43,7 +43,6 @@ import SERVICE_SCRIPT_MOPROXY from '@pkg/assets/scripts/moproxy.initd';
 import NERDCTL from '@pkg/assets/scripts/nerdctl';
 import NGINX_CONF from '@pkg/assets/scripts/nginx.conf';
 import SERVICE_GUEST_AGENT_INIT from '@pkg/assets/scripts/rancher-desktop-guestagent.initd';
-import SERVICE_SCRIPT_CRI_DOCKERD from '@pkg/assets/scripts/service-cri-dockerd.initd';
 import SERVICE_SCRIPT_K3S from '@pkg/assets/scripts/service-k3s.initd';
 import SERVICE_SCRIPT_DOCKERD from '@pkg/assets/scripts/service-wsl-dockerd.initd';
 import SCRIPT_DATA_WSL_CONF from '@pkg/assets/scripts/wsl-data.conf';
@@ -1340,13 +1339,6 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
                     resolve();
                   });
                 }),
-                this.progressTracker.action(t('progress.kubernetesDockerCompatibility'), 50, async() => {
-                  await this.writeFile('/etc/init.d/cri-dockerd', SERVICE_SCRIPT_CRI_DOCKERD, 0o755);
-                  await this.writeConf('cri-dockerd', {
-                    ENGINE:  config.containerEngine.name,
-                    LOG_DIR: logPath,
-                  });
-                }),
                 this.progressTracker.action(t('progress.kubernetesComponents'), 50, async() => {
                   await this.writeFile('/usr/local/bin/docker-load-airgap-images', DOCKER_LOAD_AIRGAP_IMAGES_SCRIPT, 0o755);
                   await this.writeFile('/etc/init.d/k3s', SERVICE_SCRIPT_K3S, 0o755);
@@ -1453,7 +1445,6 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
                   'export IPTABLES_MODE': 'legacy',
                   ENGINE:                 config.containerEngine.name,
                   ADDITIONAL_ARGS:        config.kubernetes.options.traefik ? '' : '--disable traefik',
-                  USE_CRI_DOCKERD:        BackendHelper.requiresCRIDockerd(config.containerEngine.name, version).toString(),
                 };
 
                 // Make sure the apiserver can be accessed from WSL through the internal gateway

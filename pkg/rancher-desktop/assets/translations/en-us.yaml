@@ -1082,8 +1082,6 @@ progress:
   installingKubernetes: Installing Kubernetes
   # @no-translate Kubernetes
   kubernetesComponents: Kubernetes components
-  # @no-translate Kubernetes, dockerd
-  kubernetesDockerCompatibility: Kubernetes dockerd compatibility
   # @no-translate WSL
   mountingWslData: Mounting WSL data
   preparingToStart: Preparing to start

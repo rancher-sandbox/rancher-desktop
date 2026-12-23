@@ -1200,8 +1200,6 @@ progress:
   installingKubernetes: Kubernetes 설치 중
   # @source Kubernetes components
   kubernetesComponents: Kubernetes 구성 요소
-  # @source Kubernetes dockerd compatibility
-  kubernetesDockerCompatibility: Kubernetes dockerd 호환성
   # @source Mounting WSL data
   mountingWslData: WSL 데이터 마운트 중
   # @source Preparing to start
