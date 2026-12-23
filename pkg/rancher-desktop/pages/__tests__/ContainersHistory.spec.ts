@@ -1,0 +1,247 @@
+import { jest } from '@jest/globals';
+import { flushPromises, mount, VueWrapper } from '@vue/test-utils';
+import { createRouter, createWebHashHistory, Router } from 'vue-router';
+import { createStore, mapGetters, mapState } from 'vuex';
+
+import mockModules from '@pkg/utils/testUtils/mockModules';
+
+const componentStub = { template: '<div />' };
+
+mockModules({
+  '@pkg/entry/store': {
+    mapTypedGetters: mapGetters,
+    mapTypedState:   mapState,
+  },
+  '@pkg/utils/ipcRenderer': {
+    ipcRenderer: {
+      on:             jest.fn(),
+      send:           jest.fn(),
+      invoke:         jest.fn(),
+      removeListener: jest.fn(),
+    },
+  },
+  '@rancher/components': {
+    BadgeState:       componentStub,
+    Banner:           componentStub,
+    Checkbox:         componentStub,
+    LabeledTooltip:   componentStub,
+    StringList:       componentStub,
+    TextAreaAutoGrow: componentStub,
+  },
+  electron: { shell: { openExternal: jest.fn() } },
+});
+
+global.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+const { default: Containers } = await import('@pkg/pages/Containers.vue');
+
+const ROWS_PER_PAGE = 10;
+
+/** Containers whose order by ID is the reverse of their order by name. */
+function containers(count: number) {
+  return Object.fromEntries(Array.from({ length: count }, (_, i) => {
+    const id = `id-${ String(count - i).padStart(2, '0') }`;
+
+    return [id, {
+      id,
+      containerName: `name-${ String(i + 1).padStart(2, '0') }`,
+      imageName:     'alpine',
+      state:         'running',
+      status:        'Up',
+      labels:        {},
+      ports:         {},
+      projectGroup:  i % 2 ? 'odd' : 'even',
+    }];
+  }));
+}
+
+function makeStore() {
+  return createStore({
+    getters: {
+      'i18n/t':                                    () => (key: string) => key,
+      'i18n/exists':                               () => () => false,
+      'prefs/get':                                 () => () => ROWS_PER_PAGE,
+      'resource-fetch/isTooManyItemsToAutoUpdate': () => false,
+      'resource-fetch/manualRefreshIsLoading':     () => false,
+    },
+    modules: {
+      k8sManager:         { namespaced: true, getters: { isReady: () => true } },
+      page:               { namespaced: true, actions: { setHeader() {} } },
+      'container-engine': {
+        namespaced: true,
+        state:      { containers: null, namespaces: null },
+        getters:    {
+          namespace:          () => undefined,
+          supportsNamespaces: () => false,
+          error:              () => null,
+        },
+        mutations: {
+          SET_CONTAINERS(state: any, value: any) {
+            state.containers = value;
+          },
+        },
+        actions: {
+          subscribe() {},
+          unsubscribe({ commit }: any) {
+            commit('SET_CONTAINERS', null);
+          },
+        },
+      },
+    },
+  });
+}
+
+describe('Containers view after going back from the container details', () => {
+  let router: Router;
+  let store: ReturnType<typeof makeStore>;
+  let wrapper: VueWrapper<any>;
+
+  beforeEach(async() => {
+    store = makeStore();
+    router = createRouter({
+      history: createWebHashHistory(),
+      routes:  [
+        { path: '/Containers', component: Containers },
+        { path: '/containers/info/:id', component: componentStub },
+        { path: '/Images', component: componentStub },
+      ],
+    });
+    await router.push('/Images');
+    await router.push('/Containers');
+    wrapper = mount({ template: '<main><RouterView /></main>' }, {
+      attachTo: document.body,
+      global:   {
+        plugins:    [router, store],
+        directives: {
+          tooltip:        {},
+          trimWhitespace: {},
+          shortkey:       {},
+          cleanHtml:      {},
+          cleanTooltip:   {},
+          closePopper:    {},
+        },
+        stubs: { t: componentStub },
+      },
+    });
+    await flushPromises();
+  });
+
+  afterEach(() => {
+    wrapper.unmount();
+  });
+
+  async function listContainers(count = 4) {
+    store.commit('container-engine/SET_CONTAINERS', containers(count));
+    await flushPromises();
+  }
+
+  function names() {
+    return wrapper.findAll('.container-name-link').map(link => link.text());
+  }
+
+  async function sortByName() {
+    await wrapper.findAll('th.sortable')[0].trigger('click');
+  }
+
+  async function openFirstContainer() {
+    await wrapper.find('.container-name-link').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.path).toMatch(/^\/containers\/info\//);
+  }
+
+  async function goBack() {
+    const navigated = new Promise<void>((resolve) => {
+      const remove = router.afterEach(() => {
+        remove();
+        resolve();
+      });
+    });
+
+    router.back();
+    await navigated;
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/Containers');
+  }
+
+  it.each([
+    { order: 'ascending', clicks: 1 },
+    { order: 'descending', clicks: 2 },
+  ])('keeps the $order sort', async({ clicks }) => {
+    await listContainers();
+    const defaultOrder = names();
+
+    for (let i = 0; i < clicks; i++) {
+      await sortByName();
+    }
+    const sorted = names();
+
+    expect(sorted).not.toEqual(defaultOrder);
+    await openFirstContainer();
+    await goBack();
+    await listContainers();
+
+    expect(names()).toEqual(sorted);
+  });
+
+  it('keeps the page', async() => {
+    await listContainers(ROWS_PER_PAGE + 3);
+    await sortByName();
+    await wrapper.find('[data-testid="pagination-next"]').trigger('click');
+    const secondPage = names();
+
+    expect(secondPage).toHaveLength(3);
+    await openFirstContainer();
+    await goBack();
+    await listContainers(ROWS_PER_PAGE + 3);
+
+    expect(names()).toEqual(secondPage);
+  });
+
+  it('keeps the search and the collapsed groups', async() => {
+    await listContainers();
+    await wrapper.find('.group-row [data-title="Toggle Expand"]').trigger('click');
+    await wrapper.find('[data-testid="search-input"]').setValue('name-01');
+    await openFirstContainer();
+    await goBack();
+    await listContainers();
+
+    expect(names()).toEqual(['name-01']);
+    expect(wrapper.find<HTMLInputElement>('[data-testid="search-input"]').element.value).toBe('name-01');
+    expect(wrapper.find('.group-row').attributes('aria-expanded')).toBe('false');
+  });
+
+  it('scrolls back once the containers are listed', async() => {
+    const main = wrapper.find('main').element;
+
+    await listContainers();
+    main.scrollTop = 120;
+    await openFirstContainer();
+    main.scrollTop = 0;
+    await goBack();
+    expect(main.scrollTop).toBe(0);
+    await listContainers();
+    expect(main.scrollTop).toBe(120);
+
+    // Later updates of the list must not move the page again.
+    main.scrollTop = 40;
+    await listContainers(5);
+    expect(main.scrollTop).toBe(40);
+  });
+
+  it('starts from the default view when it is opened from the menu', async() => {
+    await listContainers();
+    const defaultOrder = names();
+
+    await sortByName();
+    await openFirstContainer();
+    await router.push('/Containers');
+    await flushPromises();
+    await listContainers();
+
+    expect(names()).toEqual(defaultOrder);
+  });
+});

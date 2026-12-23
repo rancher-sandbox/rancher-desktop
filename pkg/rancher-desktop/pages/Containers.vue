@@ -187,6 +187,11 @@ export default defineComponent({
        * @type ReturnType<typeof setTimeout> | undefined
        */
       subscribeTimer:       undefined,
+      /**
+       * The scroll position to go back to once the containers are listed.
+       * @type number | undefined
+       */
+      pendingScrollTop:     undefined,
       headers:              [
         {
           name:  'containerState',
@@ -280,6 +285,7 @@ export default defineComponent({
   },
   mounted() {
     this.$store.dispatch('page/setHeader', { titleKey: 'containers.title' });
+    this.restoreView();
 
     ipcRenderer.on('settings-read', (event, settings) => {
       this.settings = settings;
@@ -457,7 +463,46 @@ export default defineComponent({
       this.openUrl(hostPort);
     },
     viewInfo(container) {
+      this.saveView();
       this.$router.push(`/containers/info/${ container.id }`);
+    },
+
+    /**
+     * Keep how the table is shown in the current history entry, so that only
+     * going back to this entry restores it.
+     */
+    saveView() {
+      const { sortBy, descending, page, eventualSearchQuery } = this.$refs.sortableTableRef;
+      const containersView = {
+        sortBy,
+        descending,
+        page,
+        searchQuery: eventualSearchQuery,
+        // The history can't clone a Vue proxy.
+        collapsed:   { ...this.collapsed },
+        scrollTop:   document.querySelector('main')?.scrollTop,
+      };
+
+      window.history.replaceState({ ...window.history.state, containersView }, '');
+    },
+
+    restoreView() {
+      const view = window.history.state?.containersView;
+
+      if (!view) {
+        return;
+      }
+
+      const table = this.$refs.sortableTableRef;
+
+      // Changing the sort goes to the first page, so set the page after it.
+      table.changeSort(view.sortBy, view.descending);
+      table.setPage(view.page);
+      // The table debounces eventualSearchQuery; set both to filter right away.
+      table.searchQuery = view.searchQuery;
+      table.eventualSearchQuery = view.searchQuery;
+      this.collapsed = { ...view.collapsed };
+      this.pendingScrollTop = view.scrollTop;
     },
 
     /** @param container {RowItem} */
@@ -593,6 +638,22 @@ export default defineComponent({
     },
   },
   watch: {
+    async containers(containers) {
+      if (!containers || this.pendingScrollTop === undefined) {
+        return;
+      }
+
+      const scrollTop = this.pendingScrollTop;
+
+      this.pendingScrollTop = undefined;
+      // Wait for the rows to be rendered; there is nothing to scroll before that.
+      await this.$nextTick();
+      const main = document.querySelector('main');
+
+      if (main) {
+        main.scrollTop = scrollTop;
+      }
+    },
     isK8sReady(isK8sReady) {
       if (!isK8sReady) {
         // The backend went from ready -> unready, unsubscribe and restart.
