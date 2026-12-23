@@ -21,7 +21,7 @@ updates:
 - package-ecosystem: "npm"
   directories:
   - "/"
-  - "/.github/actions/setup-yarn"
+  - "/scripts/corepack"
   schedule:
     interval: "daily"
   cooldown:
