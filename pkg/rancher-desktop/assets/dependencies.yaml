@@ -36,10 +36,10 @@ ECRCredentialHelper:
   version: 0.13.0
 WSLDistro:
   assets:
-    - checksum: sha256:879548518480df10b40b4501469e5bf648ff6e4f9936e082550c8704e00c3da1
+    - checksum: sha256:a5b21eb85b95621300d55a39a98804d284750d9d85814a58bf30ca7bdb982df3
       platform: wsl
-      url: https://github.com/rancher-sandbox/rancher-desktop-wsl-distro/releases/download/v0.101/distro-0.101.tar
-  version: "0.101"
+      url: https://github.com/rancher-sandbox/rancher-desktop-wsl-distro/releases/download/v0.102/distro-0.102.tar
+  version: "0.102"
 alpineLimaISO:
   assets:
     - arch: amd64
