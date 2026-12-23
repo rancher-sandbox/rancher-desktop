@@ -1440,11 +1440,10 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
             await this.progressTracker.action(t('progress.installingKubernetes'), 0, Promise.all([
               this.progressTracker.action(t('progress.writingK3sConfiguration'), 50, async() => {
                 const k3sConf = {
-                  PORT:                   config.kubernetes.port.toString(),
-                  LOG_DIR:                await this.wslify(paths.logs),
-                  'export IPTABLES_MODE': 'legacy',
-                  ENGINE:                 config.containerEngine.name,
-                  ADDITIONAL_ARGS:        config.kubernetes.options.traefik ? '' : '--disable traefik',
+                  PORT:            config.kubernetes.port.toString(),
+                  LOG_DIR:         await this.wslify(paths.logs),
+                  ENGINE:          config.containerEngine.name,
+                  ADDITIONAL_ARGS: config.kubernetes.options.traefik ? '' : '--disable traefik',
                 };
 
                 // Make sure the apiserver can be accessed from WSL through the internal gateway
