@@ -15,7 +15,7 @@ using_docker() {
 : "${RD_RANCHER_IMAGE_TAG:=}"
 
 rancher_image_tag() {
-    echo "${RANCHER_IMAGE_TAG:-v2.7.0}"
+    echo "${RD_RANCHER_IMAGE_TAG:-v2.16.0}"
 }
 
 ########################################################################

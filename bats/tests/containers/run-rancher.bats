@@ -3,14 +3,6 @@
 load '../helpers/load'
 RD_FILE_RAMDISK_SIZE=12 # We need more disk to run the Rancher image.
 
-local_setup() {
-    if is_macos x86_64 || is_linux x86_64; then
-        # Alpine 3.23 no longer includes the legacy iptables modules in the x86_64 kernel
-        # https://github.com/rancher/rancher/issues/54862
-        skip "rancher/rancher needs iptables (legacy)"
-    fi
-}
-
 @test 'factory reset' {
     factory_reset
 }
@@ -29,13 +21,11 @@ local_setup() {
 }
 
 @test 'verify rancher' {
-    local max_tries=9
-    if [[ -n ${CI:-} ]]; then
-        max_tries=30
-    fi
-    run try --max $max_tries --delay 10 curl --insecure --silent --show-error "https://localhost:8443/dashboard/auth/login"
+    # Rancher answers with a 503 until it is ready, and without `--fail`, curl
+    # counts that as a success.
+    run try --max 30 --delay 10 curl --insecure --silent --show-error --fail "https://localhost:8443/dashboard/auth/login"
     assert_success
-    assert_output --partial "Rancher Dashboard"
+    assert_output --partial 'src="/dashboard/'
     run ctrctl logs rancher
     assert_success
     assert_output --partial "Bootstrap Password:"
