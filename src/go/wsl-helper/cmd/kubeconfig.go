@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"syscall"
 
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
@@ -66,9 +67,12 @@ var kubeconfigCmd = &cobra.Command{
 			return errors.New("Windows kubeconfig not supplied")
 		}
 
-		_, err := os.Stat(configPath)
-		if err != nil {
-			return fmt.Errorf("could not open Windows kubeconfig: %w", err)
+		if enable {
+			// The file might not exist if Kubernetes is disabled, and removing the
+			// symlink does not need it.
+			if _, err := os.Stat(configPath); err != nil {
+				return fmt.Errorf("could not open Windows kubeconfig: %w", err)
+			}
 		}
 
 		if !unsupportedConfig && symlinkErr != nil {
@@ -80,7 +84,7 @@ var kubeconfigCmd = &cobra.Command{
 				// Config contains non-Rancher Desktop configuration
 				return symlinkErr
 			}
-			err = os.Mkdir(configDir, 0o750)
+			err := os.Mkdir(configDir, 0o750)
 			if err != nil && !errors.Is(err, os.ErrExist) {
 				// The error already contains the full path, we can't do better.
 				return err
@@ -97,7 +101,8 @@ var kubeconfigCmd = &cobra.Command{
 			// No need to create if we want to remove it
 			target, err := os.Readlink(linkPath)
 			if err != nil {
-				if errors.Is(err, os.ErrNotExist) {
+				// EINVAL means the file is not a symlink, so there is no link to remove.
+				if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.EINVAL) {
 					return nil
 				}
 				return err
