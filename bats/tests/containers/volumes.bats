@@ -206,9 +206,9 @@ known_failure_on_mount_type() {
         assert_line "$owner"
     else
         # Check that the file is owned by the current user.
-        stat_arg=-f # Assume BSD stat
-        if { stat --version || true; } | grep 'GNU coreutils'; then
-            stat_arg=-c
+        stat_arg=-c
+        if ! stat "$stat_arg" '%u:%g' "$WORK_PATH/foo"; then
+            stat_arg=-f # BSD stat doesn't have -c
         fi
         run stat "$stat_arg" '%u:%g' "$WORK_PATH/foo"
         assert_success
