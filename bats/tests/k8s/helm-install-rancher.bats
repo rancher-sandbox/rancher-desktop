@@ -49,9 +49,8 @@ determine_chart_version() {
         save_var rancher_chart_version
         return
     fi
-    local default_version
-    default_version=$(rancher_image_tag)
-    default_version=${default_version#v}
+    # The oldest chart that supports Kubernetes 1.32, our oldest version.
+    local oldest_chart_version=2.11.0
 
     run --separate-stderr helm search repo --versions rancher-latest/rancher --output json
     assert_success
@@ -67,8 +66,8 @@ determine_chart_version() {
         if ! semver_is_valid "$rancher_chart_version"; then
             continue # Skip invalid / RC versions.
         fi
-        if semver_lt "$rancher_chart_version" "$default_version"; then
-            continue # Skip any versions older than the default version
+        if semver_lt "$rancher_chart_version" "$oldest_chart_version"; then
+            continue
         fi
         if is_rancher_chart_compatible "$rancher_chart_version"; then
             # Once we find a compatible version, use it (and don't look at the
