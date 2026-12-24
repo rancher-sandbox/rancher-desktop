@@ -303,6 +303,21 @@ describe('Containers view after going back from the container details', () => {
     expect(names()).toEqual(descending);
   });
 
+  it('scrolls back when the containers were already listed on another page', async() => {
+    const main = wrapper.find('main').element;
+
+    await listContainers();
+    main.scrollTop = 120;
+    await router.push('/Images');
+    main.scrollTop = 0;
+    // Other pages request the settings, and the reply makes this page's old listener subscribe again.
+    await listContainers();
+    await goBack();
+
+    expect(names()).toHaveLength(4);
+    expect(main.scrollTop).toBe(120);
+  });
+
   it('does not save the view in the entry it goes back to', async() => {
     await listContainers();
     await goBack('/Images');

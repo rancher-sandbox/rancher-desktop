@@ -188,9 +188,7 @@ export default defineComponent({
        */
       subscribeTimer:       undefined,
       /**
-       * The scroll position to go back to once the containers are listed. The
-       * list is always null when the page mounts, because leaving this page or
-       * the details unsubscribes, so the first listing triggers the watcher.
+       * The scroll position to go back to once the containers are listed.
        * @type number | undefined
        */
       pendingScrollTop:     undefined,
@@ -270,6 +268,10 @@ export default defineComponent({
           },
           portList: this.getPortList(container),
         }));
+    },
+    /** @returns {boolean} Whether there is a scroll position to go back to, and rows to scroll. */
+    canRestoreScroll() {
+      return !!this.containers && this.pendingScrollTop !== undefined;
     },
     errorMessage() {
       if (this.execError) {
@@ -650,9 +652,9 @@ export default defineComponent({
     },
   },
   watch: {
-    /** @param containers {Record<string, Container> | null} The containers, or null while they load. */
-    async containers(containers) {
-      if (!containers || this.pendingScrollTop === undefined) {
+    // The containers may already be listed when the page mounts, so watching them is not enough.
+    async canRestoreScroll(canRestoreScroll) {
+      if (!canRestoreScroll) {
         return;
       }
 
