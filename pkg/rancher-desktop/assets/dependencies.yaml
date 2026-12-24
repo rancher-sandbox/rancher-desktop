@@ -43,16 +43,16 @@ WSLDistro:
 alpineLimaISO:
   assets:
     - arch: amd64
-      checksum: sha256:4be6bcf61f43d514a493e9ad058979f5533abb9c70a63218fc0751aeef7197cb
+      checksum: sha256:81d0ac975bdc57d9452cc48bf75bb8d46d3df2f647529ccf4b2e3e9b885930b0
       platform: linux
-      url: https://github.com/rancher-sandbox/alpine-lima/releases/download/v0.2.47.rd13/alpine-lima-rd-3.24.1-x86_64.iso
+      url: https://github.com/rancher-sandbox/alpine-lima/releases/download/v0.2.47.rd14/alpine-lima-rd-3.25.1-x86_64.iso
     - arch: arm64
-      checksum: sha256:561319227f27a803061377bab51b9c911895261bc6c21bbfe5cd3586e604aec0
+      checksum: sha256:d2495cdaddf6bf2fa24eb8b1ecc6e4f0ef1ea58d9d5178e087e47ac755d4f37c
       platform: linux
-      url: https://github.com/rancher-sandbox/alpine-lima/releases/download/v0.2.47.rd13/alpine-lima-rd-3.24.1-aarch64.iso
+      url: https://github.com/rancher-sandbox/alpine-lima/releases/download/v0.2.47.rd14/alpine-lima-rd-3.25.1-aarch64.iso
   version:
-    alpineVersion: 3.24.1
-    isoVersion: 0.2.47.rd13
+    alpineVersion: 3.25.1
+    isoVersion: 0.2.47.rd14
 certManager:
   assets:
     - checksum: sha256:176cc64b25b0fe068bc2e5f474d29e0e2f11114d1cc9e313dd5e5035be48cf1c
