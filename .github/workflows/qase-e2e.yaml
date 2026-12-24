@@ -1,0 +1,57 @@
+name: QASE e2e tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Test files to run, separated by spaces (e.g. "reset-and-snapshot-dialogs"); leave empty for all.
+        default: ''
+        type: string
+      runners:
+        description: Runners to use, as a JSON list
+        default: '["ubuntu-latest"]'
+        type: string
+  # GitHub can dispatch a workflow that is not on the default branch only after
+  # it has run once. A push to a qase/ branch provides that first run, which
+  # skips the job.
+  push:
+    branches: [ 'qase/**' ]
+
+permissions:
+  contents: read
+
+jobs:
+  qase-e2e:
+    if: github.event_name != 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runners || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+    - uses: $/.github/actions/setup-environment
+    - uses: $/.github/actions/yarn-install
+    - name: "Linux: Set startup command"
+      if: runner.os == 'Linux'
+      run: echo "EXEC_COMMAND=$EXEC_COMMAND" >> "$GITHUB_ENV"
+      env:
+        EXEC_COMMAND: >-
+          xvfb-run --auto-servernum
+          --server-args='-screen 0 1280x960x24'
+    - name: Run the tests
+      shell: bash
+      # TESTS is unquoted to pass each file as its own argument.
+      run: ${{ env.EXEC_COMMAND }} yarn test:e2e:qase ${TESTS}
+      env:
+        TESTS: ${{ inputs.tests }}
+        RD_DEBUG_ENABLED: '1'
+    - name: Upload logs and traces
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: qase-e2e-${{ matrix.runner }}
+        path: e2e/reports/
