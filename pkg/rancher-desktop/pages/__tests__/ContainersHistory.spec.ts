@@ -1,3 +1,5 @@
+import { serialize } from 'node:v8';
+
 import { jest } from '@jest/globals';
 import { flushPromises, mount, VueWrapper } from '@vue/test-utils';
 import { createRouter, createWebHashHistory, Router } from 'vue-router';
@@ -101,6 +103,8 @@ describe('Containers view after going back from the container details', () => {
   let wrapper: VueWrapper<any>;
 
   beforeEach(async() => {
+    // The first navigation of a router keeps the state of the current entry.
+    window.history.replaceState(null, '');
     store = makeStore();
     router = createRouter({
       history: createWebHashHistory(),
@@ -155,7 +159,7 @@ describe('Containers view after going back from the container details', () => {
     expect(router.currentRoute.value.path).toMatch(/^\/containers\/info\//);
   }
 
-  async function goBack() {
+  async function goBack(path = '/Containers') {
     const navigated = new Promise<void>((resolve) => {
       const remove = router.afterEach(() => {
         remove();
@@ -166,7 +170,7 @@ describe('Containers view after going back from the container details', () => {
     router.back();
     await navigated;
     await flushPromises();
-    expect(router.currentRoute.value.path).toBe('/Containers');
+    expect(router.currentRoute.value.path).toBe(path);
   }
 
   it.each([
@@ -210,6 +214,8 @@ describe('Containers view after going back from the container details', () => {
     // The rows of the collapsed group are in the DOM, but hidden.
     await openFirstContainer('tr[aria-expanded="true"] ~ tr.main-row .container-name-link');
     await goBack();
+    // Unlike jsdom, a browser clones the history state, which fails for a Vue proxy.
+    expect(() => serialize(window.history.state)).not.toThrow();
     await listContainers(13);
 
     expect(names().sort()).toEqual(['name-10', 'name-11', 'name-12', 'name-13']);
@@ -242,6 +248,67 @@ describe('Containers view after going back from the container details', () => {
     main.scrollTop = 40;
     await listContainers(5);
     expect(main.scrollTop).toBe(40);
+  });
+
+  it.each([
+    { change: 'search', changeView: () => wrapper.find('[data-testid="search-input"]').setValue('name-0') },
+    { change: 'sort', changeView: () => sortByName() },
+  ])('stays at the top after a new $change while the containers load', async({ changeView }) => {
+    const main = wrapper.find('main').element;
+
+    await listContainers();
+    main.scrollTop = 120;
+    await openFirstContainer();
+    main.scrollTop = 0;
+    await goBack();
+    await changeView();
+    await listContainers();
+
+    expect(names()).toHaveLength(4);
+    expect(main.scrollTop).toBe(0);
+  });
+
+  it('stays at the top after reversing the saved sort while the containers load', async() => {
+    const main = wrapper.find('main').element;
+
+    await listContainers();
+    await sortByName();
+    main.scrollTop = 120;
+    await openFirstContainer();
+    main.scrollTop = 0;
+    await goBack();
+    await sortByName();
+    await listContainers();
+
+    expect(names()).toHaveLength(4);
+    expect(main.scrollTop).toBe(0);
+  });
+
+  it('keeps the latest view when it is left from the menu', async() => {
+    await listContainers();
+    await sortByName();
+    const ascending = names();
+
+    await openFirstContainer();
+    await goBack();
+    await listContainers();
+    await sortByName();
+    const descending = names();
+
+    expect(descending).not.toEqual(ascending);
+    await router.push('/Images');
+    await goBack();
+    await listContainers();
+
+    expect(names()).toEqual(descending);
+  });
+
+  it('does not save the view in the entry it goes back to', async() => {
+    await listContainers();
+    await goBack('/Images');
+
+    expect(window.history.state.current).toBe('/Images');
+    expect(window.history.state.containersView).toBeUndefined();
   });
 
   it('starts from the default view when it is opened from the menu', async() => {

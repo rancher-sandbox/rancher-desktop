@@ -188,7 +188,9 @@ export default defineComponent({
        */
       subscribeTimer:       undefined,
       /**
-       * The scroll position to go back to once the containers are listed.
+       * The scroll position to go back to once the containers are listed. The
+       * list is always null when the page mounts, because leaving this page or
+       * the details unsubscribes, so the first listing triggers the watcher.
        * @type number | undefined
        */
       pendingScrollTop:     undefined,
@@ -297,6 +299,12 @@ export default defineComponent({
     ipcRenderer.on('settings-update', this.updateSettings);
 
     this.subscribe().catch(console.error);
+  },
+  beforeRouteLeave(to, from) {
+    // When going back or forward, the current history entry is already the target's.
+    if (window.history.state?.current === from.fullPath) {
+      this.saveView();
+    }
   },
   beforeUnmount() {
     ipcRenderer.removeListener('settings-update', this.updateSettings);
@@ -463,13 +471,13 @@ export default defineComponent({
       this.openUrl(hostPort);
     },
     viewInfo(container) {
-      this.saveView();
       this.$router.push(`/containers/info/${ container.id }`);
     },
 
     /**
      * Keep how the table is shown in the current history entry, so that only
      * going back to this entry restores it.
+     * @returns {void}
      */
     saveView() {
       const { sortBy, descending, page, eventualSearchQuery } = this.$refs.sortableTableRef;
@@ -486,6 +494,10 @@ export default defineComponent({
       window.history.replaceState({ ...window.history.state, containersView }, '');
     },
 
+    /**
+     * Show the table as saved in the current history entry, if it was.
+     * @returns {void}
+     */
     restoreView() {
       const view = window.history.state?.containersView;
 
@@ -638,6 +650,7 @@ export default defineComponent({
     },
   },
   watch: {
+    /** @param containers {Record<string, Container> | null} The containers, or null while they load. */
     async containers(containers) {
       if (!containers || this.pendingScrollTop === undefined) {
         return;
@@ -646,6 +659,15 @@ export default defineComponent({
       const scrollTop = this.pendingScrollTop;
 
       this.pendingScrollTop = undefined;
+
+      const view = window.history.state?.containersView;
+      const { sortBy, descending, eventualSearchQuery } = this.$refs.sortableTableRef;
+
+      // The position is meaningless if the user sorted or searched during the load.
+      if (sortBy !== view?.sortBy || descending !== view.descending || eventualSearchQuery !== view.searchQuery) {
+        return;
+      }
+
       // Wait for the rows to be rendered; there is nothing to scroll before that.
       await this.$nextTick();
       const main = document.querySelector('main');
