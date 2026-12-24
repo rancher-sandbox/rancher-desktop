@@ -132,6 +132,8 @@ describe('Containers view after going back from the container details', () => {
 
   afterEach(() => {
     wrapper.unmount();
+    // Unmounting doesn't remove the router's listener for history events.
+    router.options.history.destroy();
   });
 
   async function listContainers(count = 4) {
@@ -147,8 +149,8 @@ describe('Containers view after going back from the container details', () => {
     await wrapper.findAll('th.sortable')[0].trigger('click');
   }
 
-  async function openFirstContainer() {
-    await wrapper.find('.container-name-link').trigger('click');
+  async function openFirstContainer(selector = '.container-name-link') {
+    await wrapper.find(selector).trigger('click');
     await flushPromises();
     expect(router.currentRoute.value.path).toMatch(/^\/containers\/info\//);
   }
@@ -202,15 +204,16 @@ describe('Containers view after going back from the container details', () => {
   });
 
   it('keeps the search and the collapsed groups', async() => {
-    await listContainers();
+    await listContainers(13);
     await wrapper.find('.group-row [data-title="Toggle Expand"]').trigger('click');
-    await wrapper.find('[data-testid="search-input"]').setValue('name-01');
-    await openFirstContainer();
+    await wrapper.find('[data-testid="search-input"]').setValue('name-1');
+    // The rows of the collapsed group are in the DOM, but hidden.
+    await openFirstContainer('tr[aria-expanded="true"] ~ tr.main-row .container-name-link');
     await goBack();
-    await listContainers();
+    await listContainers(13);
 
-    expect(names()).toEqual(['name-01']);
-    expect(wrapper.find<HTMLInputElement>('[data-testid="search-input"]').element.value).toBe('name-01');
+    expect(names().sort()).toEqual(['name-10', 'name-11', 'name-12', 'name-13']);
+    expect(wrapper.find<HTMLInputElement>('[data-testid="search-input"]').element.value).toBe('name-1');
     expect(wrapper.find('.group-row').attributes('aria-expanded')).toBe('false');
   });
 
@@ -223,8 +226,17 @@ describe('Containers view after going back from the container details', () => {
     main.scrollTop = 0;
     await goBack();
     expect(main.scrollTop).toBe(0);
+
+    // jsdom keeps any offset, but a browser can't scroll before the rows are there.
+    const rowsAtScroll: number[] = [];
+    const setScrollTop = jest.spyOn(main, 'scrollTop', 'set').mockImplementation(() => {
+      rowsAtScroll.push(names().length);
+    });
+
     await listContainers();
-    expect(main.scrollTop).toBe(120);
+    expect(setScrollTop.mock.calls).toEqual([[120]]);
+    expect(rowsAtScroll).toEqual([4]);
+    setScrollTop.mockRestore();
 
     // Later updates of the list must not move the page again.
     main.scrollTop = 40;
