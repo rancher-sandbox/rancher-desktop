@@ -153,6 +153,8 @@ export const defaultSettings = {
           msizeInKib:      128,
           cacheMode:       CacheMode.MMAP,
         },
+        /** VZ on Apple silicon only: when true, virtio-fs devices use legacy INTx interrupts instead of MSI-X. */
+        virtiofs: { legacyInterrupts: true },
       },
       proxy: {
         enabled:  false,

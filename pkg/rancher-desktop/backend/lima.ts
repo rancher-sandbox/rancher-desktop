@@ -688,6 +688,10 @@ export default class LimaBackend extends events.EventEmitter implements VMBacken
           'host.docker.internal':          'host.lima.internal',
         },
       },
+      env: {
+        // lima-init in the guest image reads this before it mounts the shares.
+        VIRTIOFS_LEGACY_INTERRUPTS: `${ this.cfg?.experimental.virtualMachine.mount.virtiofs.legacyInterrupts ?? true }`,
+      },
     });
 
     // Alpine can boot via UEFI now
@@ -2283,14 +2287,15 @@ CREDFWD_URL='http://${ SLIRP.HOST_GATEWAY }:${ stateInfo.port }'
       return reasons; // No need to restart if nothing exists
     }
     Object.assign(reasons, this.kubeBackend.k3sHelper.requiresRestartReasons(this.cfg, cfg, {
-      'experimental.virtualMachine.mount.9p.cacheMode':       undefined,
-      'experimental.virtualMachine.mount.9p.msizeInKib':      undefined,
-      'experimental.virtualMachine.mount.9p.protocolVersion': undefined,
-      'experimental.virtualMachine.mount.9p.securityModel':   undefined,
-      'experimental.virtualMachine.sshPortForwarder':         undefined,
-      'virtualMachine.mount.type':                            undefined,
-      'virtualMachine.type':                                  undefined,
-      'virtualMachine.useRosetta':                            undefined,
+      'experimental.virtualMachine.mount.9p.cacheMode':              undefined,
+      'experimental.virtualMachine.mount.9p.msizeInKib':             undefined,
+      'experimental.virtualMachine.mount.9p.protocolVersion':        undefined,
+      'experimental.virtualMachine.mount.9p.securityModel':          undefined,
+      'experimental.virtualMachine.mount.virtiofs.legacyInterrupts': undefined,
+      'experimental.virtualMachine.sshPortForwarder':                undefined,
+      'virtualMachine.mount.type':                                   undefined,
+      'virtualMachine.type':                                         undefined,
+      'virtualMachine.useRosetta':                                   undefined,
     }));
     if (limaConfig) {
       Object.assign(reasons, await this.kubeBackend.requiresRestartReasons(this.cfg, cfg, {
