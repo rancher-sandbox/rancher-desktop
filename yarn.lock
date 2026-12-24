@@ -8832,9 +8832,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"electron@npm:45.7.0":
-  version: 45.7.0
-  resolution: "electron@npm:45.7.0"
+"electron@npm:45.8.1":
+  version: 45.8.1
+  resolution: "electron@npm:45.8.1"
   dependencies:
     "@electron-internal/extract-zip": "npm:^1.0.1"
     "@electron/get": "npm:^5.0.0"
@@ -8842,7 +8842,7 @@ __metadata:
   bin:
     electron: cli.js
     install-electron: install.js
-  checksum: 10c0/c757a2becc723f8b005401b30a2eab3e928108ce9199f2ed0efa5006738f3eac90a247cb27180805a891f79086c4cb69fae10f6c8c15b7a9a103813030796a2a
+  checksum: 10c0/718d264652808722ba8d15ad1f2d1f22ffaaab9bc58297481a2b117d604d5326b3eb3ae55edcecaf6e6dd56648d69485cf808c1a7c1eacaa979780695a3904ce
   languageName: node
   linkType: hard
 
@@ -14858,7 +14858,7 @@ __metadata:
     dmg-license: "npm:1.0.11"
     dompurify: "npm:3.5.1"
     ejs: "npm:7.0.2"
-    electron: "npm:45.7.0"
+    electron: "npm:45.8.1"
     electron-builder: "npm:26.18.1"
     electron-updater: "npm:6.8.11"
     eslint: "npm:10.17.0"
