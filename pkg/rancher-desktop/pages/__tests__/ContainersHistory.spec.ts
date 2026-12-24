@@ -77,13 +77,16 @@ function makeStore() {
         namespaced: true,
         state:      { containers: null, namespaces: null },
         getters:    {
-          namespace:          () => undefined,
-          supportsNamespaces: () => false,
+          namespace:          (state: any) => state.namespaces?.[0],
+          supportsNamespaces: (state: any) => !!state.namespaces,
           error:              () => null,
         },
         mutations: {
           SET_CONTAINERS(state: any, value: any) {
             state.containers = value;
+          },
+          SET_NAMESPACES(state: any, value: any) {
+            state.namespaces = value;
           },
         },
         actions: {
@@ -248,6 +251,29 @@ describe('Containers view after going back from the container details', () => {
     main.scrollTop = 40;
     await listContainers(5);
     expect(main.scrollTop).toBe(40);
+
+    // Neither must a restart of the backend, which clears the list first.
+    store.commit('container-engine/SET_CONTAINERS', null);
+    await flushPromises();
+    await listContainers(5);
+    expect(main.scrollTop).toBe(40);
+  });
+
+  it('keeps the latest scroll position when the page is left again', async() => {
+    const main = wrapper.find('main').element;
+
+    await listContainers();
+    main.scrollTop = 120;
+    await openFirstContainer();
+    await goBack();
+    await listContainers();
+    main.scrollTop = 40;
+    await openFirstContainer();
+    main.scrollTop = 0;
+    await goBack();
+    await listContainers();
+
+    expect(main.scrollTop).toBe(40);
   });
 
   it.each([
@@ -282,6 +308,66 @@ describe('Containers view after going back from the container details', () => {
 
     expect(names()).toHaveLength(4);
     expect(main.scrollTop).toBe(0);
+  });
+
+  it.each([
+    { reason: 'sorting twice', sorts: 2, count: ROWS_PER_PAGE + 3 },
+    { reason: 'the list shrinking', sorts: 0, count: 4 },
+  ])('stays at the top when $reason leads to another page', async({ sorts, count }) => {
+    const main = wrapper.find('main').element;
+
+    await listContainers(ROWS_PER_PAGE + 3);
+    await sortByName();
+    await wrapper.find('[data-testid="pagination-next"]').trigger('click');
+    main.scrollTop = 120;
+    await openFirstContainer();
+    main.scrollTop = 0;
+    await goBack();
+    for (let i = 0; i < sorts; i++) {
+      await sortByName();
+    }
+    await listContainers(count);
+
+    expect(names()[0]).toBe('name-01');
+    expect(main.scrollTop).toBe(0);
+  });
+
+  it('stays at the top after choosing another namespace while the containers load', async() => {
+    const main = wrapper.find('main').element;
+
+    store.commit('container-engine/SET_NAMESPACES', ['default', 'other']);
+    await listContainers();
+    main.scrollTop = 120;
+    await openFirstContainer();
+    main.scrollTop = 0;
+    await goBack();
+    await wrapper.find('.select-namespace').setValue('other');
+    await listContainers();
+
+    expect(names()).toHaveLength(4);
+    expect(main.scrollTop).toBe(0);
+  });
+
+  it.each([
+    { view: 'the saved view', sorts: 0, scrollTop: 120 },
+    { view: 'a new sort', sorts: 1, scrollTop: 0 },
+  ])('goes back to $scrollTop after leaving with $view while the containers load', async({ sorts, scrollTop }) => {
+    const main = wrapper.find('main').element;
+
+    await listContainers();
+    main.scrollTop = 120;
+    await openFirstContainer();
+    main.scrollTop = 0;
+    await goBack();
+    for (let i = 0; i < sorts; i++) {
+      await sortByName();
+    }
+    await router.push('/Images');
+    await goBack();
+    await listContainers();
+
+    expect(names()).toHaveLength(4);
+    expect(main.scrollTop).toBe(scrollTop);
   });
 
   it('keeps the latest view when it is left from the menu', async() => {
