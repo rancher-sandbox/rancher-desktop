@@ -1,6 +1,45 @@
-///Computes the "brightness" of a color
 @use 'sass:math';
+@use 'sass:color';
 
+// Sass 2 doesn't have the global functions below, and their sass:color
+// replacements neither round RGB channels nor keep lightness and saturation
+// between 0% and 100%. Without the rounding, contrast-color() picks white
+// instead of dark text for the primary color of the SUSE theme.
+
+@function red($color) {
+  @return math.round(color.channel($color, 'red', $space: rgb));
+}
+
+@function green($color) {
+  @return math.round(color.channel($color, 'green', $space: rgb));
+}
+
+@function blue($color) {
+  @return math.round(color.channel($color, 'blue', $space: rgb));
+}
+
+@function lighten($color, $amount) {
+  $lightness: color.channel($color, 'lightness', $space: hsl) + $amount;
+
+  @return color.change($color, $lightness: math.clamp(0%, $lightness, 100%), $space: hsl);
+}
+
+@function darken($color, $amount) {
+  @return lighten($color, -$amount);
+}
+
+@function saturate($color, $amount: null) {
+  // With a single argument, saturate() is a CSS filter.
+  @if $amount == null {
+    @return unquote("saturate(#{$color})");
+  }
+
+  $saturation: color.channel($color, 'saturation', $space: hsl) + $amount;
+
+  @return color.change($color, $saturation: math.clamp(0%, $saturation, 100%), $space: hsl);
+}
+
+///Computes the "brightness" of a color
 @function brightness($color) {
   @if type-of($color) == color {
     @return math.div(red($color) * 0.299 + green($color) * 0.587 + blue($color) * 0.114, 255) * 100%;
