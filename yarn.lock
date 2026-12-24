@@ -14904,7 +14904,7 @@ __metadata:
     vue: "npm:3.5.47"
     vue-3-slider-component: "npm:1.0.2"
     vue-chartjs: "npm:5.3.7"
-    vue-router: "npm:5.7.2"
+    vue-router: "npm:5.7.3"
     vue-select: "npm:3.20.4"
     vuex: "npm:4.1.0"
     webpack: "npm:5.100.2"
@@ -17406,9 +17406,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-router@npm:5.7.2":
-  version: 5.7.2
-  resolution: "vue-router@npm:5.7.2"
+"vue-router@npm:5.7.3":
+  version: 5.7.3
+  resolution: "vue-router@npm:5.7.3"
   dependencies:
     "@vue-macros/common": "npm:^3.1.4"
     "@vue/devtools-api": "npm:^8.2.1"
@@ -17441,7 +17441,7 @@ __metadata:
       optional: true
     vite:
       optional: true
-  checksum: 10c0/f781048c3e582325130eed3c887f8f0c0e0c06d8dcb7d6a978b10fed527d36c121a6d363a236b4e0bee23693286e47a5f500eb7894b0e9c9e9cd16fd7eb783d3
+  checksum: 10c0/c18fe0ec9df8d7d9d39d33045d2f0c6089ab4d3af27c54f0c424c3af5c66e1dd5b03ab096ddcb9b7926efe9c89b1829dc49f01289a7e6b36e1cde7844dc68f33
   languageName: node
   linkType: hard
 
