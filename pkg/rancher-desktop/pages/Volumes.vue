@@ -107,6 +107,7 @@ export default defineComponent({
     return {
       settings:       undefined as Settings | undefined,
       subscribeTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+      isClosed:       false,
       execError:      null as string | null,
       headers:        [
         {
@@ -136,6 +137,7 @@ export default defineComponent({
   computed: {
     ...mapTypedGetters('k8sManager', { isK8sReady: 'isReady' }),
     ...mapTypedState('container-engine', ['namespaces', 'volumes']),
+    ...mapTypedState('container-engine', { listedNamespace: 'namespace' }),
     ...mapTypedGetters('container-engine', ['namespace', 'supportsNamespaces', 'error']),
     rows(): RowItem[] {
       return Object.values(this.volumes ?? {})
@@ -186,21 +188,18 @@ export default defineComponent({
   mounted() {
     this.$store.dispatch('page/setHeader', { titleKey: 'volumes.title' });
 
-    ipcRenderer.on('settings-read', (event, settings) => {
-      this.settings = settings;
-      this.subscribe().catch(console.error);
-    });
+    ipcRenderer.on('settings-read', this.onSettingsRead);
 
     ipcRenderer.send('settings-read');
 
-    ipcRenderer.on('settings-update', (_event, settings) => {
-      this.settings = settings;
-      this.checkSelectedNamespace();
-    });
+    ipcRenderer.on('settings-update', this.updateSettings);
 
     this.subscribe().catch(console.error);
   },
   beforeUnmount() {
+    this.isClosed = true;
+    ipcRenderer.removeListener('settings-read', this.onSettingsRead);
+    ipcRenderer.removeListener('settings-update', this.updateSettings);
     this.$store.dispatch('container-engine/unsubscribe');
     clearTimeout(this.subscribeTimer);
   },
@@ -209,7 +208,7 @@ export default defineComponent({
       clearTimeout(this.subscribeTimer);
       try {
         if (!window.ddClient || !this.isK8sReady || !this.settings) {
-          setTimeout(() => this.subscribe(), 1_000);
+          this.subscribeTimer = setTimeout(() => this.subscribe(), 1_000);
           return;
         }
         await this.$store.dispatch('container-engine/subscribe', {
@@ -219,6 +218,14 @@ export default defineComponent({
       } catch (error) {
         console.error('There was a problem subscribing to container events:', { error });
       }
+    },
+    onSettingsRead(_event: unknown, settings: Settings) {
+      this.settings = settings;
+      this.subscribe().catch(console.error);
+    },
+    updateSettings(_event: unknown, settings: Settings) {
+      this.settings = settings;
+      this.checkSelectedNamespace();
     },
     checkSelectedNamespace() {
       if (!this.supportsNamespaces || !this.namespaces?.length) {
@@ -237,6 +244,9 @@ export default defineComponent({
       if (value !== this.namespace) {
         await ipcRenderer.invoke('settings-write',
           { containers: { namespace: value } });
+        if (this.isClosed) {
+          return;
+        }
         await this.$store.dispatch('container-engine/subscribe', {
           type:      'volumes',
           client:    window.ddClient,
@@ -328,6 +338,12 @@ export default defineComponent({
     },
   },
   watch: {
+    namespace(namespace) {
+      // The page has already subscribed if the user selected the namespace here.
+      if (namespace !== this.listedNamespace) {
+        this.subscribe().catch(console.error);
+      }
+    },
     isK8sReady(isK8sReady) {
       if (!isK8sReady) {
         // The backend went from ready -> unready, unsubscribe and restart.

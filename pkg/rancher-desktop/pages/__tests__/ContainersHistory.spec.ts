@@ -396,7 +396,7 @@ describe('Containers view after going back from the container details', () => {
     main.scrollTop = 120;
     await router.push('/Images');
     main.scrollTop = 0;
-    // Other pages request the settings, and the reply makes this page's old listener subscribe again.
+    // Fill the list while the page is closed, so that it is already there when the page mounts again.
     await listContainers();
     await goBack();
 
