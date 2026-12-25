@@ -273,6 +273,7 @@ export const mutations = {
     state.inspectData = inspectData;
   },
   SET_PARAMS(state, params: BulkParams) {
+    const namespaceChanged = params.namespace !== state.namespace;
     let clearData = false;
     switch (true) {
     case params.backend !== state.backend:
@@ -283,11 +284,11 @@ export const mutations = {
     if (clearData) {
       state.namespaces = null;
     }
-    if (clearData || params.namespace !== state.namespace) {
+    if (clearData || namespaceChanged) {
       state.subscriber?.destroy();
     }
     Object.assign(state, params);
-    if (clearData || params.namespace !== state.namespace) {
+    if (clearData || namespaceChanged) {
       state.subscriber = null;
       state.containers = null;
       state.volumes = null;
@@ -295,6 +296,40 @@ export const mutations = {
     }
   },
 } satisfies Partial<MutationsType<ContainersState>> & MutationTree<ContainersState>;
+
+/** The number of fetches started so far. */
+let fetchCount = 0;
+/** For each source, the number of its newest accepted fetch. */
+const newestAccepted: Record<ErrorSource, number> = { containers: 0, volumes: 0, namespaces: 0 };
+
+/**
+ * Remember what the store shows when a fetch starts, so that the fetch can
+ * discard its result if the user has since changed the namespace or left the
+ * page, or if the store already has the result of a newer fetch.
+ * @returns A function for the fetch to call before it stores its result or
+ *          error. It returns false if the fetch must discard them.
+ */
+function trackFetch(state: ContainersState, source: ErrorSource): () => boolean {
+  const { client, namespace, backend, type } = state;
+  const subscribed = !!state.subscriber;
+  const fetchNumber = ++fetchCount;
+
+  return () => {
+    const accepted = state.client === client && state.namespace === namespace &&
+      state.backend === backend && state.type === type &&
+      // Unsubscribing keeps the parameters above, so check the subscriber too.
+      !(subscribed && !state.subscriber) &&
+      // Don't insist on the newest fetch. If each new fetch started before the
+      // previous one ended, the page would never update.
+      fetchNumber >= newestAccepted[source];
+
+    if (accepted) {
+      newestAccepted[source] = fetchNumber;
+    }
+
+    return accepted;
+  };
+}
 
 type SubscribeParams = Omit<BulkParams, 'backend' | 'namespace'> & Partial<Pick<BulkParams, 'namespace'>>;
 
@@ -327,6 +362,8 @@ export const actions = {
     state.volumes = null;
   },
   async fetchNamespaces({ commit, state, getters }) {
+    const accept = trackFetch(state, 'namespaces');
+
     try {
       const { client } = state;
 
@@ -335,20 +372,34 @@ export const actions = {
         return;
       }
 
-      commit('SET_NAMESPACES', await client?.docker.listNamespaces() ?? null);
+      const namespaces = await client?.docker.listNamespaces() ?? null;
+
+      if (!accept()) {
+        return;
+      }
+      commit('SET_NAMESPACES', namespaces);
       if (state.error?.source === 'namespaces') {
         commit('SET_ERROR', null);
       }
     } catch (error: any) {
-      commit('SET_ERROR', { source: 'namespaces', error });
+      if (accept()) {
+        commit('SET_ERROR', { source: 'namespaces', error });
+      }
     }
   },
   async fetchContainers({ commit, getters, state }) {
+    const accept = trackFetch(state, 'containers');
+
     try {
       const { client, namespace } = state;
-      const containers = state.containers ?? {};
       const options = { all: true, namespace: getters.supportsNamespaces ? namespace : undefined };
       const apiContainers = await client?.docker.listContainers(options) ?? [];
+
+      if (!accept()) {
+        return;
+      }
+
+      const containers = state.containers ?? {};
       const ids = new Set<string>();
 
       // Update containers in-place to maintain any UI state
@@ -406,7 +457,9 @@ export const actions = {
         commit('SET_ERROR', null);
       }
     } catch (error: any) {
-      commit('SET_ERROR', { source: 'containers', error });
+      if (accept()) {
+        commit('SET_ERROR', { source: 'containers', error });
+      }
     }
   },
   async fetchContainerInspect({ commit, state }, { containerId, namespace }: { containerId: string, namespace?: string }) {
@@ -427,14 +480,22 @@ export const actions = {
     }
   },
   async fetchVolumes({ commit, getters, state }) {
+    const accept = trackFetch(state, 'volumes');
+
     try {
       const { client, namespace } = state;
+      const options = { namespace: getters.supportsNamespaces ? namespace : undefined };
+      const apiVolumes = await client?.docker.rdListVolumes(options) ?? [];
+
+      if (!accept()) {
+        return;
+      }
+
       const volumes = state.volumes ?? {};
       const names = new Set<string>();
-      const options = { namespace: getters.supportsNamespaces ? namespace : undefined };
 
       // Update volumes in-place to maintain any UI state.
-      for (const volume of await client?.docker.rdListVolumes(options) ?? []) {
+      for (const volume of apiVolumes) {
         volumes[volume.Name] = Object.assign(volumes[volume.Name] ?? {}, volume);
         names.add(volume.Name);
       }
@@ -449,7 +510,9 @@ export const actions = {
         commit('SET_ERROR', null);
       }
     } catch (error: any) {
-      commit('SET_ERROR', { source: 'volumes', error });
+      if (accept()) {
+        commit('SET_ERROR', { source: 'volumes', error });
+      }
     }
   },
 } satisfies ActionTree<ContainersState, any, typeof mutations, typeof getters>;
