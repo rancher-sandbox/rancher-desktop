@@ -267,7 +267,9 @@ known_failure_on_mount_type() {
 }
 
 @test 'directory should be owned by current user' {
-    known_failure_on_mount_type virtiofs
+    if [[ ${RD_MOUNT_TYPE} == virtiofs ]]; then
+        skip "Apple's virtio-fs server reports an owner that depends on the caller (lima-vm/lima#1513)"
+    fi
     known_failure_on_mount_type 9p
     known_failure_on_mount_type reverse-sshfs
     known_failure_on_mount_type win32
