@@ -291,10 +291,7 @@ export default defineComponent({
     this.$store.dispatch('page/setHeader', { titleKey: 'containers.title' });
     this.restoreView();
 
-    ipcRenderer.on('settings-read', (event, settings) => {
-      this.settings = settings;
-      this.subscribe().catch(console.error);
-    });
+    ipcRenderer.on('settings-read', this.onSettingsRead);
 
     ipcRenderer.send('settings-read');
 
@@ -309,6 +306,7 @@ export default defineComponent({
     }
   },
   beforeUnmount() {
+    ipcRenderer.removeListener('settings-read', this.onSettingsRead);
     ipcRenderer.removeListener('settings-update', this.updateSettings);
     this.$store.dispatch('container-engine/unsubscribe').catch(console.error);
     clearTimeout(this.subscribeTimer);
@@ -378,7 +376,7 @@ export default defineComponent({
       clearTimeout(this.subscribeTimer);
       try {
         if (!window.ddClient || !this.isK8sReady || !this.settings) {
-          setTimeout(() => this.subscribe(), 1_000);
+          this.subscribeTimer = setTimeout(() => this.subscribe(), 1_000);
           return;
         }
         await this.$store.dispatch('container-engine/subscribe', {
@@ -388,6 +386,11 @@ export default defineComponent({
       } catch (error) {
         console.error('There was a problem subscribing to container events:', { error });
       }
+    },
+
+    onSettingsRead(_event, settings) {
+      this.settings = settings;
+      this.subscribe().catch(console.error);
     },
 
     updateSettings(_event, settings) {
