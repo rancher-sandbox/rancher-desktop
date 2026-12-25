@@ -187,6 +187,11 @@ export default defineComponent({
        * @type ReturnType<typeof setTimeout> | undefined
        */
       subscribeTimer:       undefined,
+      /**
+       * The scroll position to go back to once the containers are listed.
+       * @type number | undefined
+       */
+      pendingScrollTop:     undefined,
       headers:              [
         {
           name:  'containerState',
@@ -264,6 +269,10 @@ export default defineComponent({
           portList: this.getPortList(container),
         }));
     },
+    /** @returns {boolean} Whether there is a scroll position to go back to, and rows to scroll. */
+    canRestoreScroll() {
+      return !!this.containers && this.pendingScrollTop !== undefined;
+    },
     errorMessage() {
       if (this.execError) {
         return this.execError;
@@ -280,6 +289,7 @@ export default defineComponent({
   },
   mounted() {
     this.$store.dispatch('page/setHeader', { titleKey: 'containers.title' });
+    this.restoreView();
 
     ipcRenderer.on('settings-read', (event, settings) => {
       this.settings = settings;
@@ -291,6 +301,12 @@ export default defineComponent({
     ipcRenderer.on('settings-update', this.updateSettings);
 
     this.subscribe().catch(console.error);
+  },
+  beforeRouteLeave(to, from) {
+    // When going back or forward, the current history entry is already the target's.
+    if (window.history.state?.current === from.fullPath) {
+      this.saveView();
+    }
   },
   beforeUnmount() {
     ipcRenderer.removeListener('settings-update', this.updateSettings);
@@ -395,6 +411,8 @@ export default defineComponent({
     async onChangeNamespace(event) {
       const { value } = event.target;
       if (value !== this.namespace) {
+        // The saved position belongs to the containers of the previous namespace.
+        this.pendingScrollTop = undefined;
         await ipcRenderer.invoke('settings-write',
           { containers: { namespace: value } } );
         this.$store.dispatch('container-engine/subscribe', {
@@ -458,6 +476,65 @@ export default defineComponent({
     },
     viewInfo(container) {
       this.$router.push(`/containers/info/${ container.id }`);
+    },
+
+    /**
+     * Keep how the table is shown in the current history entry, so that only
+     * going back to this entry restores it.
+     * @returns {void}
+     */
+    saveView() {
+      const { sortBy, descending, page, eventualSearchQuery } = this.$refs.sortableTableRef;
+      // Before the containers are listed, the page hasn't scrolled back yet.
+      const keepScrollTop = this.pendingScrollTop !== undefined && this.showsSavedView();
+      const containersView = {
+        sortBy,
+        descending,
+        page,
+        searchQuery: eventualSearchQuery,
+        // The history can't clone a Vue proxy.
+        collapsed:   { ...this.collapsed },
+        scrollTop:   keepScrollTop ? this.pendingScrollTop : document.querySelector('main')?.scrollTop,
+      };
+
+      window.history.replaceState({ ...window.history.state, containersView }, '');
+    },
+
+    /**
+     * Show the table as saved in the current history entry, if it was.
+     * @returns {void}
+     */
+    restoreView() {
+      const view = window.history.state?.containersView;
+
+      if (!view) {
+        return;
+      }
+
+      const table = this.$refs.sortableTableRef;
+
+      // Changing the sort goes to the first page, so set the page after it.
+      table.changeSort(view.sortBy, view.descending);
+      table.setPage(view.page);
+      // The table debounces eventualSearchQuery; set both to filter right away.
+      table.searchQuery = view.searchQuery;
+      table.eventualSearchQuery = view.searchQuery;
+      this.collapsed = { ...view.collapsed };
+      this.pendingScrollTop = view.scrollTop;
+    },
+
+    /** @returns {boolean} Whether the table still has the sort, search and page of the saved view. */
+    showsSavedView() {
+      const view = window.history.state?.containersView;
+
+      if (!view) {
+        return false;
+      }
+
+      const { sortBy, descending, page, eventualSearchQuery } = this.$refs.sortableTableRef;
+
+      return sortBy === view.sortBy && descending === view.descending &&
+        page === view.page && eventualSearchQuery === view.searchQuery;
     },
 
     /** @param container {RowItem} */
@@ -593,6 +670,31 @@ export default defineComponent({
     },
   },
   watch: {
+    // The containers may already be listed when the page mounts, so watching them is not enough.
+    async canRestoreScroll(canRestoreScroll) {
+      if (!canRestoreScroll) {
+        return;
+      }
+
+      const scrollTop = this.pendingScrollTop;
+
+      this.pendingScrollTop = undefined;
+
+      // Wait for the rows to be rendered; there is nothing to scroll before that.
+      await this.$nextTick();
+
+      // The position is meaningless if the user sorted or searched during the
+      // load, or if the saved page no longer exists.
+      if (!this.showsSavedView()) {
+        return;
+      }
+
+      const main = document.querySelector('main');
+
+      if (main) {
+        main.scrollTop = scrollTop;
+      }
+    },
     isK8sReady(isK8sReady) {
       if (!isK8sReady) {
         // The backend went from ready -> unready, unsubscribe and restart.
