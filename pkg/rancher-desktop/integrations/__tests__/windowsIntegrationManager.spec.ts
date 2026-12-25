@@ -6,6 +6,7 @@ import mockModules from '@pkg/utils/testUtils/mockModules';
 
 mockModules({ electron: undefined });
 
+const { default: K3sHelper } = await import('@pkg/backend/k3sHelper');
 const { default: WindowsIntegrationManager, WSLDistro } = await import('@pkg/integrations/windowsIntegrationManager');
 
 describe('WindowsIntegrationManager', () => {
@@ -147,6 +148,81 @@ describe('WindowsIntegrationManager', () => {
       const state = await integrationManager['getStateForIntegration'](distro);
 
       expect(state).toBe(false);
+    });
+  });
+
+  describe('verifyAllDistrosKubeConfig', () => {
+    const kubeconfigPath = 'C:\\Users\\user\\.kube\\config';
+    let execCommandMock: jest.Spied<InstanceType<typeof WindowsIntegrationManager>['execCommand']>;
+    let findKubeConfigMock: jest.Spied<typeof K3sHelper.findKubeConfigToUpdate>;
+
+    beforeEach(() => {
+      captureCommandMock.mockImplementation((_opts: any, ...args: string[]) => {
+        if (args.includes('--running')) {
+          return Promise.resolve('Ubuntu\r\nDebian\r\n');
+        }
+
+        return Promise.resolve(`  NAME      STATE      VERSION
+* Ubuntu    Running    2
+  Debian    Running    2
+  Fedora    Stopped    2`);
+      });
+      jest.spyOn(integrationManager as any, 'getLinuxToolPath')
+        .mockResolvedValue('/mnt/c/wsl-helper-linux');
+      execCommandMock = jest.spyOn(integrationManager as any, 'execCommand')
+        .mockResolvedValue(undefined);
+      findKubeConfigMock = jest.spyOn(K3sHelper, 'findKubeConfigToUpdate')
+        .mockResolvedValue(kubeconfigPath);
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('should skip the check when Kubernetes is disabled', async() => {
+      (integrationManager as any).settings = {
+        kubernetes: { enabled: false },
+        WSL:        { integrations: { Ubuntu: true } },
+      };
+
+      await integrationManager.verifyAllDistrosKubeConfig();
+
+      expect(execCommandMock).not.toHaveBeenCalled();
+    });
+
+    it('should only check running distros with integration enabled, and pass the Windows kubeconfig', async() => {
+      (integrationManager as any).settings = {
+        kubernetes: { enabled: true },
+        WSL:        { integrations: { Ubuntu: true, Debian: false, Fedora: true } },
+      };
+
+      await integrationManager.verifyAllDistrosKubeConfig();
+
+      expect(findKubeConfigMock).toHaveBeenCalledWith('rancher-desktop');
+      expect(execCommandMock).toHaveBeenCalledTimes(1);
+      expect(execCommandMock).toHaveBeenCalledWith(
+        {
+          distro: 'Ubuntu',
+          env:    {
+            KUBECONFIG: kubeconfigPath,
+            WSLENV:     expect.stringMatching(/:KUBECONFIG\/up$/),
+          },
+        },
+        '/mnt/c/wsl-helper-linux',
+        'kubeconfig',
+        '--verify',
+      );
+    });
+
+    it('should report a distro whose kubeconfig needs a manual symlink', async() => {
+      (integrationManager as any).settings = {
+        kubernetes: { enabled: true },
+        WSL:        { integrations: { Ubuntu: true } },
+      };
+      execCommandMock.mockRejectedValue(Object.assign(new Error('exit 1'), { code: 1 }));
+
+      await expect(integrationManager.verifyAllDistrosKubeConfig())
+        .rejects.toThrow('The kubeConfig contains non-Rancher Desktop configuration in distro Ubuntu');
     });
   });
 });
