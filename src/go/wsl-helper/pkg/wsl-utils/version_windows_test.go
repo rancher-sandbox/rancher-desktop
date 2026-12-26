@@ -114,7 +114,7 @@ func TestPackageVersion(t *testing.T) {
 }
 
 // TestWithExitCode is a dummy test function to let us exit with a given exit
-// code.  See TestIsInboxWSLInstalled/not_installed.
+// code.  See runWithExitCode.
 func TestWithExitCode(t *testing.T) {
 	codeStr := os.Getenv("TEST_EXIT_CODE_VALUE")
 	code, err := strconv.ParseInt(codeStr, 10, 8)
@@ -122,6 +122,15 @@ func TestWithExitCode(t *testing.T) {
 		return
 	}
 	os.Exit(int(code))
+}
+
+// runWithExitCode runs an executable that exits with the given code.  It runs
+// the test binary itself, and TestWithExitCode above reads the code from the
+// environment.  The code must be at most 127, or the executable exits with 0.
+func runWithExitCode(ctx context.Context, code int) error {
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run", "^TestWithExitCode$")
+	cmd.Env = append(cmd.Env, fmt.Sprintf("TEST_EXIT_CODE_VALUE=%d", code))
+	return cmd.Run()
 }
 
 // mockRun overrides the WSL runner to use the given function.
@@ -204,13 +213,7 @@ func TestGetInboxWSLInfo(t *testing.T) {
 	t.Run("not installed", func(t *testing.T) {
 		ctx, _ := mockRun(context.Background(), func(ctx context.Context, args ...string) error {
 			assert.EqualValues(t, []string{"--status"}, args)
-			// We want to mock an executable that exits with `wslExitNotInstalled`.
-			// We do this by running ourselves, but using the TestWithExitCode
-			// function above to return a fixed value passed through the
-			// environment.
-			cmd := exec.CommandContext(ctx, os.Args[0], "-test.run", "^TestWithExitCode$")
-			cmd.Env = append(cmd.Env, fmt.Sprintf("TEST_EXIT_CODE_VALUE=%d", wslExitNotInstalled))
-			return cmd.Run()
+			return runWithExitCode(ctx, wslExitNotInstalled)
 		})
 		// Use a random GUID here
 		ctx = context.WithValue(ctx, &kUpgradeCodeOverride, "{60486CC7-CD7A-4514-9E88-7F21E8A81679}")
@@ -267,6 +270,27 @@ func TestGetInboxWSLInfo(t *testing.T) {
 			assert.True(t, PackageVersion{}.Less(*kernelVersion), "kernel should be installed")
 		}
 	})
+}
+
+// TestGetWSLInfoNotInstalled checks that GetWSLInfo reports when WSL is not
+// installed, because the installer then stops with an error.
+//
+// https://app.qase.io/case/RD-27
+func TestGetWSLInfoNotInstalled(t *testing.T) {
+	logger, _ := test.NewNullLogger()
+	var commands []string
+	ctx, _ := mockRun(context.Background(), func(ctx context.Context, args ...string) error {
+		commands = append(commands, args...)
+		return runWithExitCode(ctx, wslExitNotInstalled)
+	})
+	// Use a random GUID here, so that the WSL kernel is not found either.
+	ctx = context.WithValue(ctx, &kUpgradeCodeOverride, "{B1E7C1E0-3C0B-4C55-9D0E-5C1B7B0C7A42}")
+	info, err := GetWSLInfo(ctx, logrus.NewEntry(logger))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"--version", "--status"}, commands)
+	assert.False(t, info.Installed, "WSL should not be installed")
+	assert.False(t, info.Inbox, "in-box WSL should not be installed")
+	assert.False(t, info.HasKernel, "WSL kernel should not be installed")
 }
 
 func TestGetMSIVersion(t *testing.T) {
