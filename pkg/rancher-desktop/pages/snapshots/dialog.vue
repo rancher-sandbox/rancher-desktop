@@ -106,7 +106,8 @@ export default defineComponent({
       return os.platform().startsWith('darwin');
     },
     calculateBodyStyle(type: string) {
-      return { height: `${ type === 'question' ? 265 : 400 }px` };
+      // The window grows to fit its content, so cap the height and let the body scroll.
+      return { minHeight: `${ type === 'question' ? 265 : 400 }px`, maxHeight: '400px' };
     },
     showLogs() {
       ipcRenderer.send('show-logs');
@@ -293,6 +294,7 @@ export default defineComponent({
       display: flex;
       flex-direction: column;
       gap: 1.25rem;
+      overflow-y: auto;
 
       .header {
         H1 {
@@ -339,6 +341,7 @@ export default defineComponent({
       .message {
         .value {
           color: var(--input-label);
+          overflow-wrap: anywhere;
         }
 
         display: flex;
@@ -357,6 +360,8 @@ export default defineComponent({
           margin-right: 5px;
         }
         A {
+          // Don't stretch the link to the height of a long error.
+          align-self: flex-start;
           text-decoration: underline;
           color: unset;
         }
