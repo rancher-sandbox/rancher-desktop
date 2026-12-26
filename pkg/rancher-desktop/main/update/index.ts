@@ -4,6 +4,7 @@
 
 import fs from 'fs';
 import os from 'os';
+import path from 'path';
 import timers from 'timers';
 
 import { CustomPublishOptions } from 'builder-util-runtime';
@@ -22,6 +23,7 @@ import Logging from '@pkg/utils/logging';
 import * as window from '@pkg/window';
 
 import type { AppUpdater, ProgressInfo, UpdateInfo } from 'electron-updater';
+import type { DownloadedUpdateHelper } from 'electron-updater/out/DownloadedUpdateHelper';
 
 const console = Logging.update;
 
@@ -77,6 +79,22 @@ Electron.ipcMain.on('update-apply', () => {
 
 function isLonghornUpdateInfo(info: UpdateInfo | LonghornUpdateInfo): info is LonghornUpdateInfo {
   return (info as LonghornUpdateInfo).nextUpdateTime !== undefined;
+}
+
+/**
+ * Delete the downloads that electron-updater leaves in its cache directory.
+ * It does not clean up after installing an update.
+ */
+async function deleteStaleDownloads(updater: AppUpdater) {
+  try {
+    const helper: DownloadedUpdateHelper = await (updater as any).getOrCreateDownloadHelper();
+
+    await helper.clear();
+    // Versions that did not set disableDifferentialDownload kept a second copy.
+    await fs.promises.rm(path.join(helper.cacheDir, 'update.zip'), { force: true });
+  } catch (ex) {
+    console.error('update: failed to delete stale downloads:', ex);
+  }
 }
 
 /**
@@ -137,6 +155,9 @@ async function getUpdater(): Promise<AppUpdater | undefined> {
   updater.logger = console;
   updater.autoDownload = true;
   updater.autoInstallOnAppQuit = false;
+  // We don't publish block maps, so a differential download can never succeed;
+  // this stops MacUpdater from keeping a copy of each download for the next one.
+  updater.disableDifferentialDownload = true;
   updater.on('error', (error) => {
     console.error('update: error:', error);
     updateState.error = error;
@@ -185,6 +206,7 @@ async function getUpdater(): Promise<AppUpdater | undefined> {
     updateState.downloaded = false;
     stagedVersion = undefined;
     setHasQueuedUpdate(false);
+    deleteStaleDownloads(updater);
     window.send('update-state', updateState);
   });
   updater.on('download-progress', (progress) => {
