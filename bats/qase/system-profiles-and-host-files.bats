@@ -17,6 +17,10 @@ local_setup() {
 
     DOCKER_SOCKET=/var/run/docker.sock
     UNRELATED_FILE="$BATS_FILE_TMPDIR/unrelated-file"
+
+    # On Windows the app reads an empty list from the registry as a list with one
+    # empty string, and refuses to start.
+    EMPTY_LIST_BUG=https://github.com/rancher-sandbox/rancher-desktop/issues/6219
 }
 
 # Outside local_setup, because local_teardown_file needs it too.
@@ -41,6 +45,15 @@ export_profiles() { # <directory>
     foreach_profile export_profile "$1"
     run -0 ls "$1"
     assert_equal "${#lines[@]}" 4
+}
+
+assert_locked_list() {
+    run -0 get_setting --compact-output .application.extensions.allowed.list
+    if is_windows; then
+        assert_output '["example/system-extension"]'
+    else
+        assert_output "[]"
+    fi
 }
 
 assert_diagnostic() { # <plugin name in uppercase> <passed> <part of description>
@@ -69,10 +82,12 @@ assert_diagnostic() { # <plugin name in uppercase> <passed> <part of description
     add_profile_int version 10
     add_profile_int diagnostics.connectivity.timeout 6000
     add_profile_bool application.extensions.allowed.enabled false
-    # On Windows the app reads an empty list from the registry as a list with one
-    # empty string, and refuses to start:
-    # https://github.com/rancher-sandbox/rancher-desktop/issues/6219
-    add_profile_list application.extensions.allowed.list
+    if is_windows; then
+        # An empty list would stop the app from starting; see EMPTY_LIST_BUG.
+        add_profile_list application.extensions.allowed.list example/system-extension
+    else
+        add_profile_list application.extensions.allowed.list
+    fi
 }
 
 @test 'create user profiles' {
@@ -108,8 +123,7 @@ assert_diagnostic() { # <plugin name in uppercase> <passed> <part of description
     ln -s "$BATS_FILE_TMPDIR/missing-file" "$CLI_PLUGINS/docker-compose"
 }
 
-# https://app.qase.io/case/RD-75
-@test 'Rancher Desktop starts with an empty list in the locked profile' {
+@test 'start Rancher Desktop with the profiles' {
     docker_socket_state >"$BATS_FILE_TMPDIR/docker-socket-state"
 
     # start_container_engine adds its own settings to the selected profile.
@@ -122,14 +136,20 @@ assert_diagnostic() { # <plugin name in uppercase> <passed> <part of description
     wait_for_backend
 }
 
+# https://app.qase.io/case/RD-75
+@test 'Rancher Desktop starts with an empty list in the locked profile' {
+    skip_on_windows "$EMPTY_LIST_BUG"
+    run -0 get_setting --compact-output .application.extensions.allowed.list
+    assert_output "[]"
+}
+
 # https://app.qase.io/case/RD-76
 @test 'settings from the system profiles win' {
     run -0 get_setting .diagnostics.connectivity.interval
     assert_output 6000
     run -0 get_setting .diagnostics.connectivity.timeout
     assert_output 6000
-    run -0 get_setting .application.extensions.allowed.list
-    assert_output "[]"
+    assert_locked_list
 }
 
 # https://app.qase.io/case/RD-76
@@ -154,8 +174,7 @@ assert_diagnostic() { # <plugin name in uppercase> <passed> <part of description
 
     run -0 get_setting .diagnostics.connectivity.timeout
     assert_output 6000
-    run -0 get_setting .application.extensions.allowed.list
-    assert_output "[]"
+    assert_locked_list
 }
 
 # https://app.qase.io/case/RD-36
