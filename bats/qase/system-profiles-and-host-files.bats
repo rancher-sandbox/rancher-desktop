@@ -19,7 +19,8 @@ local_setup() {
     UNRELATED_FILE="$BATS_FILE_TMPDIR/unrelated-file"
 
     # On Windows the app reads an empty list from the registry as a list with one
-    # empty string, and refuses to start.
+    # empty string. It refuses to start when the list of allowed extensions
+    # contains that string.
     EMPTY_LIST_BUG=https://github.com/rancher-sandbox/rancher-desktop/issues/6219
 }
 
@@ -138,7 +139,7 @@ assert_diagnostic() { # <plugin name in uppercase> <passed> <part of description
 
 # https://app.qase.io/case/RD-75
 @test 'Rancher Desktop starts with an empty list in the locked profile' {
-    skip_on_windows "$EMPTY_LIST_BUG"
+    skip_on_windows "Rancher Desktop refuses to start with an empty list; see $EMPTY_LIST_BUG"
     run -0 get_setting --compact-output .application.extensions.allowed.list
     assert_output "[]"
 }

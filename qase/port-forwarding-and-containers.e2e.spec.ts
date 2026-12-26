@@ -211,6 +211,18 @@ for (const engine of [ContainerEngine.MOBY, ContainerEngine.CONTAINERD]) {
       await checkPortLink();
     });
 
+    // https://app.qase.io/case/RD-184
+    // https://app.qase.io/case/RD-185
+    test('the Containers page shows that a container has exited on its own', async() => {
+      const row = rows().filter({ hasText: 'nginx-exits' });
+
+      await tool(cli, 'run', '--detach', '--name', 'nginx-exits', '--entrypoint', 'sleep', image, '30');
+      await expect(stateCell(row)).toHaveText('running');
+      await expect(stateCell(row)).toHaveText('exited');
+      await tool(cli, 'rm', 'nginx-exits');
+      await expect(row).toHaveCount(0);
+    });
+
     if (isContainerd) {
       // https://app.qase.io/case/RD-185
       test('the Containers page shows only the containers in the selected namespace', async() => {
