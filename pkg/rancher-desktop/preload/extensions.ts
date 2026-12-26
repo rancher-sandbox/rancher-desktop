@@ -84,7 +84,6 @@ interface DockerEventSubscriptionOptions {
     container?: string[];
     label?:     string[];
   };
-  namespace?: string;
 }
 
 /**

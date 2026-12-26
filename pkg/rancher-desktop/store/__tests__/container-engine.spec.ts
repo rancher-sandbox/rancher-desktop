@@ -66,21 +66,21 @@ describe('container store', () => {
   });
 });
 
+function makeStore() {
+  return createStore<any>({
+    modules: {
+      'container-engine': { namespaced: true, ...ContainerEngineStore },
+      preferences:        {
+        state: { initialPreferences: { containerEngine: { name: ContainerEngine.CONTAINERD } } },
+      },
+    },
+  });
+}
+
 describe.each(['containers', 'volumes'] as const)('container store fetching %s', (type) => {
   /** The latest list request for each namespace, for the test to answer. */
   let pending: Record<string, { resolve(items: unknown[]): void, reject(error: Error): void }>;
   let store: ReturnType<typeof makeStore>;
-
-  function makeStore() {
-    return createStore<any>({
-      modules: {
-        'container-engine': { namespaced: true, ...ContainerEngineStore },
-        preferences:        {
-          state: { initialPreferences: { containerEngine: { name: ContainerEngine.CONTAINERD } } },
-        },
-      },
-    });
-  }
 
   function list({ namespace }: { namespace: string }) {
     return new Promise((resolve, reject) => {
@@ -177,6 +177,22 @@ describe.each(['containers', 'volumes'] as const)('container store fetching %s',
     expect(await answer(fetches[2])).toEqual(['third']);
   });
 
+  if (type === 'containers') {
+    it('ignores an error if a newer fetch has started', async() => {
+      const fetches = [subscribe('same')];
+      const { reject } = pending.same;
+
+      fetches.push(subscribe('same'));
+      reject(new Error('no such object'));
+      await fetches[0];
+      expect(store.state['container-engine'].error).toBeNull();
+
+      pending.same.reject(new Error('newest fetch failed'));
+      await fetches[1];
+      expect(store.state['container-engine'].error.error.message).toBe('newest fetch failed');
+    });
+  }
+
   it('ignores a list that arrives after unsubscribing', async() => {
     const fetch = subscribe('old');
 
@@ -185,5 +201,59 @@ describe.each(['containers', 'volumes'] as const)('container store fetching %s',
     await fetch;
 
     expect(store.state['container-engine'][type]).toBeNull();
+  });
+});
+
+describe('container store with containerd events', () => {
+  it('fetches the containers when the state of one changes, but not for an exec or another namespace', async() => {
+    let State = 'created';
+    let Ports: unknown = { '80/tcp': [{ HostIp: '0.0.0.0', HostPort: '5500' }] };
+    let isDeleted = false;
+    let sendEvent: (event: Record<'Topic' | 'Namespace' | 'ID' | 'Event', string>) => void = () => {};
+    const client = {
+      docker: {
+        listContainers:      () => Promise.resolve(isDeleted ? [] : [{ Id: 'web', Names: ['web'], State, Started: 1, Ports }]),
+        listNamespaces:      () => Promise.resolve([]),
+        rdSubscribeToEvents: (callback: typeof sendEvent) => {
+          sendEvent = callback;
+
+          return { unsubscribe() {} };
+        },
+      },
+    };
+    const store = makeStore();
+    const getContainer = () => store.state['container-engine'].containers.web;
+    const sendTaskEvent = async(name: string, id: string, Namespace = 'default') => {
+      sendEvent({ Topic: `/tasks/${ name }`, Namespace, ID: 'web', Event: JSON.stringify({ container_id: 'web', id }) });
+      await new Promise(setImmediate);
+    };
+
+    await store.dispatch('container-engine/subscribe', { type: 'containers', client, namespace: 'default' });
+    State = 'running';
+    await sendTaskEvent('start', 'web');
+    expect(getContainer()).toMatchObject({ state: 'running', started: new Date(1) });
+
+    State = 'paused';
+    await sendTaskEvent('paused', 'web');
+    expect(getContainer().state).toBe('paused');
+
+    State = 'running';
+    await sendTaskEvent('resumed', 'web');
+    expect(getContainer().state).toBe('running');
+
+    State = 'exited';
+    Ports = {};
+    await sendTaskEvent('exec-started', 'health-probe');
+    await sendTaskEvent('exit', 'health-probe');
+    await sendTaskEvent('exit', 'web', 'k8s.io');
+    expect(getContainer().state).toBe('running');
+    await sendTaskEvent('exit', 'web');
+    expect(getContainer()).toMatchObject({ state: 'exited', started: undefined });
+    expect(getContainer().ports).toEqual({});
+
+    isDeleted = true;
+    sendEvent({ Topic: '/containers/delete', Namespace: 'default', ID: '', Event: '{"id":"web"}' });
+    await new Promise(setImmediate);
+    expect(store.state['container-engine'].containers).toEqual({});
   });
 });
