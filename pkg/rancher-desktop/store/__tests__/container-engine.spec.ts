@@ -159,13 +159,12 @@ describe.each(['containers', 'volumes'] as const)('container store fetching %s',
 });
 
 describe('container store with containerd events', () => {
-  it('fetches the containers when one starts, but not for an exec', async() => {
+  it('fetches the containers when one starts or exits, but not for an exec', async() => {
     let State = 'created';
-    let sendEvent: (event: { Topic: string }) => void = () => {};
-    const listContainers = jest.fn(() => Promise.resolve([{ Id: 'web', Names: ['web'], State }]));
+    let sendEvent: (event: { Topic: string, ID: string, Event: string }) => void = () => {};
     const client = {
       docker: {
-        listContainers,
+        listContainers:      () => Promise.resolve([{ Id: 'web', Names: ['web'], State }]),
         listNamespaces:      () => Promise.resolve([]),
         rdSubscribeToEvents: (callback: typeof sendEvent) => {
           sendEvent = callback;
@@ -175,15 +174,22 @@ describe('container store with containerd events', () => {
       },
     };
     const store = makeStore();
+    const getState = () => store.state['container-engine'].containers.web.state;
+    const sendTaskEvent = async(name: string, id: string) => {
+      sendEvent({ Topic: `/tasks/${ name }`, ID: 'web', Event: JSON.stringify({ container_id: 'web', id }) });
+      await new Promise(setImmediate);
+    };
 
     await store.dispatch('container-engine/subscribe', { type: 'containers', client });
-    expect(store.state['container-engine'].containers.web.state).toBe('created');
-
     State = 'running';
-    sendEvent({ Topic: '/tasks/exec-started' });
-    expect(listContainers).toHaveBeenCalledTimes(1);
-    sendEvent({ Topic: '/tasks/start' });
-    await new Promise(setImmediate);
-    expect(store.state['container-engine'].containers.web.state).toBe('running');
+    await sendTaskEvent('start', 'web');
+    expect(getState()).toBe('running');
+
+    State = 'exited';
+    await sendTaskEvent('exec-started', 'health-probe');
+    await sendTaskEvent('exit', 'health-probe');
+    expect(getState()).toBe('running');
+    await sendTaskEvent('exit', 'web');
+    expect(getState()).toBe('exited');
   });
 });

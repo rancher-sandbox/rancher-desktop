@@ -174,11 +174,14 @@ class NerdctlContainerSubscriber extends Subscriber {
     // Nerdctl does not support the filtering we need
     this.subscription = client.docker.rdSubscribeToEvents(
       (event) => {
-        const topic: string = (event as any).Topic;
-        // Don't match all of /tasks/, because containerd also sends events there
-        // for every exec, including health probes, and each fetch runs several
-        // nerdctl commands.
-        if (topic.startsWith('/containers/') || topic === '/tasks/start') {
+        const { Topic: topic, ID: containerId, Event: details } = event as any;
+        // containerd also sends /tasks/ events for every exec, including health
+        // probes. Ignore those, because each fetch runs several nerdctl commands.
+        // The end of an exec is a /tasks/exit event with the ID of the exec.
+        const stateChanged = topic === '/tasks/start' ||
+          (topic === '/tasks/exit' && JSON.parse(details).id === containerId);
+
+        if (topic.startsWith('/containers/') || stateChanged) {
           dispatch('fetchContainers');
         } else if (topic.startsWith('/namespaces/')) {
           dispatch('fetchNamespaces');
