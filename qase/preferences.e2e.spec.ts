@@ -19,7 +19,8 @@ import type { ElectronApplication, Locator, Page, TestInfo } from '@playwright/t
 
 /**
  * Replaces the UI checks of the manual QASE cases RD-20, RD-23 to RD-26, RD-29,
- * RD-31, RD-32, RD-64 to RD-68, RD-71, RD-74, RD-75, RD-159, RD-162 and RD-188.
+ * RD-31, RD-32, RD-64 to RD-68, RD-71, RD-74, RD-75, RD-159, RD-160, RD-162 and
+ * RD-188.
  * The tests check that each control changes its setting.  The mock backend
  * ignores the settings, so tests in bats/tests check what they do to the VM.
  * kubernetes-version-and-image-pull.e2e.spec.ts checks how the Images page shows
@@ -223,16 +224,29 @@ test.describe('Preferences', () => {
   });
 
   // https://app.qase.io/case/RD-159
+  // https://app.qase.io/case/RD-160
   test('the mount type and the 9p options are saved', async() => {
-    test.skip(os.platform() !== 'linux', 'Windows does not support mount types, and macOS supports 9p only with QEMU');
+    test.skip(os.platform() === 'win32', 'Windows does not support mount types');
 
+    const isMac = os.platform() === 'darwin';
     let preferences = await openPreferences();
     let { virtualMachine } = preferences;
 
     await virtualMachine.nav.click();
     await virtualMachine.tabVolumes.click();
-    await expect(virtualMachine.reverseSshFs).toBeChecked();
+    // On macOS 14 and later the defaults are virtiofs and VZ.
+    await expect(isMac ? virtualMachine.virtiofs : virtualMachine.reverseSshFs).toBeChecked();
     await expect(virtualMachine.cacheMode).toBeHidden();
+    if (isMac) {
+      await virtualMachine.tabEmulation.click();
+      await expect(virtualMachine.vz).toBeChecked();
+      // 9p works only with QEMU.
+      await selectRadio(virtualMachine.qemu);
+      await virtualMachine.tabVolumes.click();
+      // QEMU doesn't work with virtiofs, but the window leaves that choice to the user.
+      await expect(virtualMachine.virtiofs).toBeChecked();
+      await expect(preferences.page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+    }
     await selectRadio(virtualMachine.ninep);
     await expect(virtualMachine.cacheMode.locator('select')).toHaveValue('mmap');
     await expect(virtualMachine.msizeInKib.locator('input')).toHaveValue('128');
@@ -247,6 +261,7 @@ test.describe('Preferences', () => {
 
     const settings = await getSettings();
 
+    expect(settings.virtualMachine.type).toBe('qemu');
     expect(settings.virtualMachine.mount.type).toBe('9p');
     expect(settings.experimental.virtualMachine.mount['9p']).toEqual({
       cacheMode: 'loose', msizeInKib: 256, protocolVersion: '9p2000.u', securityModel: 'mapped-xattr',
@@ -258,6 +273,10 @@ test.describe('Preferences', () => {
     await virtualMachine.tabVolumes.click();
     await expect(virtualMachine.ninep).toBeChecked();
     await expect(virtualMachine.cacheMode.locator('select')).toHaveValue('loose');
+    if (isMac) {
+      await virtualMachine.tabEmulation.click();
+      await expect(virtualMachine.qemu).toBeChecked();
+    }
     await closePreferences(preferences, 'Cancel');
   });
 
