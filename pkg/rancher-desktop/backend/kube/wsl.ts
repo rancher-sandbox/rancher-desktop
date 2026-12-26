@@ -82,7 +82,7 @@ export default class WSLKubernetesBackend extends events.EventEmitter implements
       let available = true;
 
       try {
-        availableVersions = await this.k3sHelper.availableVersions;
+        availableVersions = await this.k3sHelper.availableVersionsFor(this.cfg?.kubernetes?.version);
 
         return await BackendHelper.getDesiredVersion(
           this.cfg!,
