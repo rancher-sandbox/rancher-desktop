@@ -48,8 +48,10 @@ func (wsl WSLImpl) UnregisterDistros(ctx context.Context) error {
 
 	for _, distro := range distrosToKill {
 		cmd := exec.CommandContext(ctx, "wsl", "--unregister", distro)
+		cmd.Env = append(os.Environ(), "WSL_UTF8=1")
 		cmd.SysProcAttr = &windows.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
-		cmd.Stdout = os.Stdout
+		// Keep stdout free for the JSON output of `rdctl snapshot restore --json`.
+		cmd.Stdout = os.Stderr
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
 			logrus.Errorf("Error unregistering WSL distribution %s: %s\n", distro, err)
@@ -60,6 +62,8 @@ func (wsl WSLImpl) UnregisterDistros(ctx context.Context) error {
 
 func (wsl WSLImpl) ExportDistro(ctx context.Context, distroName, fileName string) error {
 	cmd := exec.CommandContext(ctx, "wsl.exe", "--export", distroName, fileName)
+	// Force WSL to output UTF-8 so its messages are readable in the returned error.
+	cmd.Env = append(os.Environ(), "WSL_UTF8=1")
 	// Prevents "signals" (think ctrl+C) from affecting called subprocess
 	cmd.SysProcAttr = &windows.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
 	if output, err := cmd.Output(); err != nil {
@@ -70,6 +74,8 @@ func (wsl WSLImpl) ExportDistro(ctx context.Context, distroName, fileName string
 
 func (wsl WSLImpl) ImportDistro(ctx context.Context, distroName, installLocation, fileName string) error {
 	cmd := exec.CommandContext(ctx, "wsl.exe", "--import", distroName, installLocation, fileName, "--version", "2")
+	// Force WSL to output UTF-8 so its messages are readable in the returned error.
+	cmd.Env = append(os.Environ(), "WSL_UTF8=1")
 	// Prevents "signals" (think ctrl+C) from affecting called subprocess
 	cmd.SysProcAttr = &windows.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
 	if output, err := cmd.Output(); err != nil {
