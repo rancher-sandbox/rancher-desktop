@@ -451,7 +451,7 @@ class Win32DeploymentReader {
       if (isUserDefinedObject || (typeof schemaVal) === 'string') {
         return nativeReg.parseString(rawValue);
       } else if (expectingArray) {
-        return [nativeReg.parseString(rawValue)];
+        return [nativeReg.parseString(rawValue)].filter(s => s);
       } else {
         const msg = this.msgFieldExpectingTypeReceived(fullPath, typeof schemaVal, `'${ parsedValueForErrorMessage }'`);
 
@@ -481,7 +481,8 @@ class Win32DeploymentReader {
       break;
     case nativeReg.ValueType.MULTI_SZ:
       if (expectingArray) {
-        return nativeReg.parseMultiString(rawValue);
+        // parseMultiString returns [''] for an empty list.
+        return nativeReg.parseMultiString(rawValue).filter(s => s);
       } else {
         const msg = this.msgFieldExpectingTypeReceived(fullPath, typeof schemaVal, `an array '${ parsedValueForErrorMessage }'`);
 
