@@ -1,31 +1,42 @@
 load '../tests/helpers/load'
 
-# Replaces the manual QASE cases RD-17, RD-46, RD-124 and RD-125. An nginx
-# deployment stands in for Rancher, and a local registry for Docker Hub, which
-# needs an account. The tests swap the build under test for the latest release,
-# create some data, and then swap the build back. RD-46 asks for both credential
-# helpers on Linux, but the tests only use the one for this host, which is `pass`
-# in CI.
+# Replaces the manual QASE cases RD-15 (macOS), RD-16 (Windows), RD-17 (Linux),
+# RD-46, RD-124 and RD-125. An nginx deployment stands in for Rancher, and a local
+# registry for Docker Hub, which needs an account. The tests replace the build
+# under test with the latest release, create some data, and then install the build
+# again. RD-46 asks for both credential helpers on Linux, but the tests only use
+# the one for this host, which is `pass` in CI.
 
 # Outside local_setup, because local_teardown_file needs them too.
-INSTALL_DIR=/opt/rancher-desktop
-NEW_BUILD_DIR=/opt/rancher-desktop.new-build
+if is_macos; then
+    INSTALL_DIR="/Applications/Rancher Desktop.app"
+else
+    INSTALL_DIR=/opt/rancher-desktop
+fi
+NEW_BUILD_DIR="$INSTALL_DIR.new-build"
 
 local_setup_file() {
-    if ! is_linux || [[ $RD_LOCATION != system ]]; then
-        skip "This test requires a system installation of Rancher Desktop on Linux"
+    if [[ $RD_LOCATION != system ]]; then
+        skip "This test requires a system installation of Rancher Desktop"
     fi
 }
 
 local_teardown_file() {
-    if [[ -e $BATS_FILE_TMPDIR/new-build-moved ]]; then
-        restore_new_build
+    if [[ -e $BATS_FILE_TMPDIR/new-build-removed ]]; then
+        # On macOS the app can still be running here.
+        rdctl shutdown || :
+        install_new_build
     fi
 }
 
 local_setup() {
     DOWNLOAD_DIR="$BATS_FILE_TMPDIR/release"
+    if is_windows; then
+        # The Windows Installer service can't read files inside a WSL distro.
+        DOWNLOAD_DIR="$(wslpath_from_win32_env TEMP)/rancher-desktop-release"
+    fi
     NEW_VERSION_FILE="$BATS_FILE_TMPDIR/new-version"
+    RELEASE_IMAGE_FILE="$BATS_FILE_TMPDIR/release-image"
     RELEASE_ALPINE_FILE="$BATS_FILE_TMPDIR/release-alpine-version"
     WORKLOAD_IDS_FILE="$BATS_FILE_TMPDIR/workload-ids"
 
@@ -33,24 +44,98 @@ local_setup() {
     NODE_PORT=30080
 }
 
-restore_new_build() {
-    # BATS runs the later tests even if the new build was never moved. In that
+release_asset_pattern() {
+    if is_linux; then
+        echo 'rancher-desktop-linux-*.zip'
+    elif is_macos; then
+        echo "Rancher.Desktop-*-mac.$ARCH.zip"
+    else
+        echo 'Rancher.Desktop.Setup.*.msi'
+    fi
+}
+
+# In CI, scripts/install-latest-ci.sh leaves the MSI in the TEMP directory, and
+# bats.yaml has it write the file name to version.txt.
+new_build_msi() {
+    echo "$(wslpath_from_win32_env TEMP)/$(<"$PATH_REPO_ROOT/version.txt")"
+}
+
+run_msiexec() { # </i or /x> <MSI file without spaces in its path>
+    local msi
+    msi=$(host_path "$2")
+    # msiexec.exe returns before it is done, unless something waits for it.
+    powershell.exe -NoProfile -NonInteractive -Command \
+        "exit (Start-Process msiexec.exe -Wait -PassThru -ArgumentList '$1 $msi /quiet /norestart ALLUSERS=1 WSLINSTALLED=1').ExitCode"
+}
+
+remove_new_build() {
+    if is_windows; then
+        # The build can have a higher version than the release, and the MSI
+        # refuses to downgrade.
+        run_msiexec /x "$(new_build_msi)"
+    else
+        assert_not_exists "$NEW_BUILD_DIR"
+        sudo mv "$INSTALL_DIR" "$NEW_BUILD_DIR"
+    fi
+    touch "$BATS_FILE_TMPDIR/new-build-removed"
+}
+
+install_release() {
+    if is_windows; then
+        run_msiexec /i "$DOWNLOAD_DIR"/*.msi
+    elif is_macos; then
+        unzip -q "$DOWNLOAD_DIR"/*.zip -d "$(dirname "$INSTALL_DIR")"
+        if is_macos x86_64; then
+            # bats.yaml does the same to the build under test, and explains why.
+            "$PATH_REPO_ROOT/scripts/patch-guest-iso.sh" tsc_early_khz=auto tsc=reliable
+        fi
+    else
+        sudo unzip -q "$DOWNLOAD_DIR"/*.zip -d "$INSTALL_DIR"
+        sudo chmod 04755 "$INSTALL_DIR/chrome-sandbox"
+    fi
+}
+
+install_new_build() {
+    # BATS runs the later tests even if the new build was never removed. In that
     # case $INSTALL_DIR still has the new build, so don't delete it. Any
     # $NEW_BUILD_DIR would be from an older run.
-    assert_exists "$BATS_FILE_TMPDIR/new-build-moved"
-    sudo rm -rf "${INSTALL_DIR:?}"
-    sudo mv "$NEW_BUILD_DIR" "$INSTALL_DIR"
-    rm "$BATS_FILE_TMPDIR/new-build-moved"
+    assert_exists "$BATS_FILE_TMPDIR/new-build-removed"
+    if is_windows; then
+        # The release is still installed, so its MSI gets upgraded.
+        run_msiexec /i "$(new_build_msi)"
+    else
+        sudo rm -rf "${INSTALL_DIR:?}"
+        sudo mv "$NEW_BUILD_DIR" "$INSTALL_DIR"
+    fi
+    rm "$BATS_FILE_TMPDIR/new-build-removed"
+}
+
+# macOS asks the user before a program can read a password that a program from
+# another developer has stored, and CI can't answer. The helper in the release is
+# signed by SUSE, but CI builds are not.
+skip_unless_helper_can_read_release_login() {
+    if is_macos && ! codesign --verify --test-requirement \
+        '=anchor apple generic and certificate leaf[subject.OU] = "2Q6FHJR3H3"' "$CRED_HELPER"; then
+        skip "macOS would ask before this unsigned build can read the login from the release"
+    fi
+}
+
+lima_image() {
+    basename "$PATH_RESOURCES/$PLATFORM"/alpine-lima-*.iso
 }
 
 assert_custom_settings() {
-    run -0 get_setting '.application.startInBackground, .containerEngine.name, .kubernetes.version, .virtualMachine.memoryInGB'
+    run -0 get_setting '.application.startInBackground, .containerEngine.name, .kubernetes.version'
     assert_output - <<EOF
 true
 $RD_CONTAINER_ENGINE
 $RD_KUBERNETES_VERSION
-6
 EOF
+    # start_container_engine sets the memory size only for Lima.
+    if is_unix; then
+        run -0 get_setting .virtualMachine.memoryInGB
+        assert_output 6
+    fi
 }
 
 assert_webapp_is_served() {
@@ -70,10 +155,12 @@ workload_ids() {
 }
 
 @test 'download the latest release' {
-    try --max 3 --delay 10 gh release download --clobber \
+    rm -rf "${DOWNLOAD_DIR:?}"
+    mkdir "$DOWNLOAD_DIR"
+    try --max 3 --delay 10 "gh$EXE" release download --clobber \
         --repo rancher-sandbox/rancher-desktop \
-        --pattern 'rancher-desktop-linux-*.zip*' \
-        --dir "$DOWNLOAD_DIR"
+        --pattern "$(release_asset_pattern)*" \
+        --dir "$(host_path "$DOWNLOAD_DIR")"
 }
 
 @test 'replace the build under test with the release' {
@@ -84,11 +171,8 @@ workload_ids() {
     cd "$DOWNLOAD_DIR"
     sha512sum --check --strict ./*.sha512sum
 
-    assert_not_exists "$NEW_BUILD_DIR"
-    sudo mv "$INSTALL_DIR" "$NEW_BUILD_DIR"
-    touch "$BATS_FILE_TMPDIR/new-build-moved"
-    sudo unzip -q "$DOWNLOAD_DIR"/*.zip -d "$INSTALL_DIR"
-    sudo chmod 04755 "$INSTALL_DIR/chrome-sandbox"
+    remove_new_build
+    install_release
 
     run -0 rdctl version
     refute_output "$(<"$NEW_VERSION_FILE")"
@@ -99,6 +183,13 @@ workload_ids() {
     start_kubernetes --application.start-in-background
     wait_for_startup
     assert_custom_settings
+}
+
+@test 'record the VM image of the release' {
+    skip_on_windows "Only Lima has a VM image"
+    run -0 lima_image
+    assert_output
+    echo "$output" >"$RELEASE_IMAGE_FILE"
     run -0 rdshell cat /etc/alpine-release
     assert_output
     echo "$output" >"$RELEASE_ALPINE_FILE"
@@ -114,6 +205,8 @@ workload_ids() {
     wait_for_startup
 }
 
+# https://app.qase.io/case/RD-15
+# https://app.qase.io/case/RD-16
 # https://app.qase.io/case/RD-17
 @test 'deploy an app on the release' {
     kubectl create deployment webapp --image="$IMAGE_NGINX"
@@ -121,6 +214,8 @@ workload_ids() {
     assert_webapp_is_served
 }
 
+# https://app.qase.io/case/RD-15
+# https://app.qase.io/case/RD-16
 # https://app.qase.io/case/RD-17
 @test 'run a registry with a restart policy on the release' {
     start_registry --restart always
@@ -153,12 +248,14 @@ workload_ids() {
     echo "$output" >"$WORKLOAD_IDS_FILE"
 
     rdctl shutdown
-    restore_new_build
+    install_new_build
 
     run -0 rdctl version
     assert_output "$(<"$NEW_VERSION_FILE")"
 }
 
+# https://app.qase.io/case/RD-15
+# https://app.qase.io/case/RD-16
 # https://app.qase.io/case/RD-17
 @test 'the new build starts with the settings from the release' {
     # start_kubernetes would overwrite the settings.
@@ -168,6 +265,15 @@ workload_ids() {
 }
 
 @test 'the VM uses the image from the new build' {
+    skip_on_windows "Only Lima has a VM image"
+    run -0 lima_image
+    assert_output
+    # If the version is the same, Rancher Desktop keeps the file from the release.
+    # On macOS that file differs from the new one, because CI patches each of them
+    # separately.
+    if [[ $output == "$(<"$RELEASE_IMAGE_FILE")" ]]; then
+        skip "The release has the same image, so this can't find an old one"
+    fi
     cmp "$PATH_RESOURCES/$PLATFORM"/alpine-lima-*.iso "$LIMA_HOME/0/iso"
 }
 
@@ -176,6 +282,7 @@ workload_ids() {
 # them. /usr/lib always comes from the current image, so it has the version that
 # /etc should have too.
 @test 'the VM uses the /etc files from the new image' {
+    skip_on_windows "Only Lima uses lima-config.yaml"
     # shellcheck disable=SC2016 # The VM expands the variable.
     run -0 rdshell sh -c '. /usr/lib/os-release; echo "$VERSION_ID"'
     assert_output
@@ -188,6 +295,8 @@ workload_ids() {
     assert_output "$image_version"
 }
 
+# https://app.qase.io/case/RD-15
+# https://app.qase.io/case/RD-16
 # https://app.qase.io/case/RD-17
 @test 'the workloads are still running after the upgrade' {
     try --max 20 --delay 3 assert_registry_requires_login
@@ -209,6 +318,7 @@ workload_ids() {
 # https://app.qase.io/case/RD-124
 # https://app.qase.io/case/RD-125
 @test 'the login from the release still works' {
+    skip_unless_helper_can_read_release_login
     ctrctl pull "$REGISTRY/before-upgrade"
     ctrctl tag "$REGISTRY/before-upgrade" "$REGISTRY/after-upgrade"
     ctrctl push "$REGISTRY/after-upgrade"
