@@ -2311,10 +2311,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@isaacs/nonrecursive-glob-match@npm:^1.1.8":
-  version: 1.1.9
-  resolution: "@isaacs/nonrecursive-glob-match@npm:1.1.9"
-  checksum: 10c0/4a1db545c06f23d07cfaf329c267cea1818f039096b869e5f85de978df7ebbc9eb59a268773586693f0b3c67330a3467e167277ccd7a178dabdcb3d4de5a54ba
+"@isaacs/nonrecursive-glob-match@npm:^1.1.10":
+  version: 1.1.10
+  resolution: "@isaacs/nonrecursive-glob-match@npm:1.1.10"
+  checksum: 10c0/99b36dc89f185d15202306f5372a5f9246e2df494d6ad5b9226e966579dbc34f028169b9abc6ebdc031583f6099efca88ecb1266d0e74d2ae11eb05100dbbf45
   languageName: node
   linkType: hard
 
@@ -7139,6 +7139,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"brace-expansion@npm:^5.1.6":
+  version: 5.1.6
+  resolution: "brace-expansion@npm:5.1.6"
+  dependencies:
+    balanced-match: "npm:^4.0.2"
+  checksum: 10c0/853d067337ae8a971ef55c0883d7145b3eba1582fb673de8933ba6215868dfb1ba299081549a98e4d80a84efdb81bc5dfd4d6657c26892ffc59f3da8d6969314
+  languageName: node
+  linkType: hard
+
 "braces@npm:^3.0.3, braces@npm:~3.0.2":
   version: 3.0.3
   resolution: "braces@npm:3.0.3"
@@ -10310,13 +10319,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^15.0.8":
-  version: 15.0.8
-  resolution: "glob@npm:15.0.8"
+"glob@npm:^15.0.9":
+  version: 15.0.9
+  resolution: "glob@npm:15.0.9"
   dependencies:
-    minimatch: "npm:^11.0.16"
-    path-scurry: "npm:^4.1.2"
-  checksum: 10c0/18d684984993b86d15595f62cd34734d144fe0a7e0b1671f7c54dc5a9a7213486d2610da65d8ff6c844329b3b0e47fbae9c42a7767de26ddac1b6865c863fb8f
+    minimatch: "npm:^11.0.19"
+    path-scurry: "npm:^4.1.4"
+  checksum: 10c0/7b00f74a2428daf5b2c15f2166e2534f17772357e98c4fdf50ec35901e79e77823405d70a5d88312f7a6816f516a175f95b02dbeba1ed1a50b4a0806aad43d3d
   languageName: node
   linkType: hard
 
@@ -12792,13 +12801,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.16":
-  version: 11.0.21
-  resolution: "minimatch@npm:11.0.21"
+"minimatch@npm:^11.0.19":
+  version: 11.0.22
+  resolution: "minimatch@npm:11.0.22"
   dependencies:
-    "@isaacs/nonrecursive-glob-match": "npm:^1.1.8"
-    brace-expansion: "npm:^5.0.12"
-  checksum: 10c0/c4a486fc942231a6d7e5de37449db38bcbe850a4a9479ac73485095a303163b0f59494f008e17e8b46bfaa823279add13a430f0f8ad6492def3f8e7e4a48126e
+    "@isaacs/nonrecursive-glob-match": "npm:^1.1.10"
+    brace-expansion: "npm:^5.1.6"
+  checksum: 10c0/e65d3680c1f32a573e72171d57558f6a0e89f0921202a2302bebfd2929d401fd59615f8f6cfba8256e8655c5ef61df1ef1768cb420b333a8b3d20a88cb52ab6e
   languageName: node
   linkType: hard
 
@@ -13891,10 +13900,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"path-scurry@npm:^4.1.2":
-  version: 4.1.4
-  resolution: "path-scurry@npm:4.1.4"
-  checksum: 10c0/1b2d384af74caf9ea0d4c0ab97a5c81333648b87b86f94cf6ab9b0d01392218ea6a35854ef4f734a0745d6ed7ae61ca86270dcf62bf491cd8c79b42ee23d37b9
+"path-scurry@npm:^4.1.4":
+  version: 4.1.5
+  resolution: "path-scurry@npm:4.1.5"
+  checksum: 10c0/9542def7e309b8422f7eecbf0d531ba714da5ae425859d67ce12ab698dfb431402d247e0f05d9ae28df6dae4dd6db9a0a3712e8e73ea6453eef20630359b1c90
   languageName: node
   linkType: hard
 
@@ -14866,7 +14875,7 @@ __metadata:
     express: "npm:5.3.0"
     floating-vue: "npm:5.4.0"
     fs-extra: "npm:11.4.1"
-    glob: "npm:^15.0.8"
+    glob: "npm:^15.0.9"
     globals: "npm:17.15.0"
     intl-messageformat: "npm:12.2.1"
     jest: "npm:30.5.2"
@@ -14891,7 +14900,7 @@ __metadata:
     ps-tree: "npm:1.2.0"
     rancher-icons: "rancher/icons#v2.0.21"
     raw-loader: "npm:4.0.2"
-    sass: "npm:1.109.0"
+    sass: "npm:2.1.0"
     sass-loader: "npm:17.1.1"
     semver: "npm:7.8.6"
     tar-stream: "npm:3.3.0"
@@ -14904,7 +14913,7 @@ __metadata:
     vue: "npm:3.5.47"
     vue-3-slider-component: "npm:1.0.2"
     vue-chartjs: "npm:5.3.7"
-    vue-router: "npm:5.7.2"
+    vue-router: "npm:5.7.3"
     vue-select: "npm:3.20.4"
     vuex: "npm:4.1.0"
     webpack: "npm:5.100.2"
@@ -15438,9 +15447,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"sass@npm:1.109.0":
-  version: 1.109.0
-  resolution: "sass@npm:1.109.0"
+"sass@npm:2.1.0":
+  version: 2.1.0
+  resolution: "sass@npm:2.1.0"
   dependencies:
     "@parcel/watcher": "npm:^2.4.1"
     chokidar: "npm:^5.0.0"
@@ -15451,7 +15460,7 @@ __metadata:
       optional: true
   bin:
     sass: sass.js
-  checksum: 10c0/0f646137f6c0055633e823c2546dac0c7fc8cf0d5010ad60c814b48b94eb46a983c252c56116bec0c3a76a96a5534e95c93e56e49ab0deeda28eee1660c43dd6
+  checksum: 10c0/49142cd1c6b291b0e9e39e80a4d65054770be808487b6cc6efce9634ef8ad63eb02fe4a07b334238ecb190dd68381c1c7e871931fa974576468ebd595b99d178
   languageName: node
   linkType: hard
 
@@ -17406,9 +17415,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-router@npm:5.7.2":
-  version: 5.7.2
-  resolution: "vue-router@npm:5.7.2"
+"vue-router@npm:5.7.3":
+  version: 5.7.3
+  resolution: "vue-router@npm:5.7.3"
   dependencies:
     "@vue-macros/common": "npm:^3.1.4"
     "@vue/devtools-api": "npm:^8.2.1"
@@ -17441,7 +17450,7 @@ __metadata:
       optional: true
     vite:
       optional: true
-  checksum: 10c0/f781048c3e582325130eed3c887f8f0c0e0c06d8dcb7d6a978b10fed527d36c121a6d363a236b4e0bee23693286e47a5f500eb7894b0e9c9e9cd16fd7eb783d3
+  checksum: 10c0/c18fe0ec9df8d7d9d39d33045d2f0c6089ab4d3af27c54f0c424c3af5c66e1dd5b03ab096ddcb9b7926efe9c89b1829dc49f01289a7e6b36e1cde7844dc68f33
   languageName: node
   linkType: hard
 
