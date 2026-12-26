@@ -21,11 +21,38 @@ permissions:
   contents: read
 
 jobs:
-  qase-e2e:
+  list-tests:
     if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ steps.list.outputs.tests }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        sparse-checkout: qase
+    - id: list
+      working-directory: qase
+      run: |
+        # TESTS is unquoted to split it into file names.
+        files=(${TESTS})
+        if (( ${#files[@]} == 0 )); then
+          files=(*.e2e.spec.ts)
+        fi
+        files=("${files[@]%.e2e.spec.ts}")
+        for file in "${files[@]}"; do
+          ls "$file.e2e.spec.ts"
+        done
+        echo "tests=$(jq --null-input --compact-output '$ARGS.positional' --args "${files[@]}")" >> "$GITHUB_OUTPUT"
+      env:
+        TESTS: ${{ inputs.tests }}
+
+  qase-e2e:
+    needs: list-tests
     strategy:
       fail-fast: false
       matrix:
+        test: ${{ fromJSON(needs.list-tests.outputs.tests) }}
         runner: ${{ fromJSON(inputs.runners || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
@@ -42,16 +69,31 @@ jobs:
         EXEC_COMMAND: >-
           xvfb-run --auto-servernum
           --server-args='-screen 0 1280x960x24'
+    - name: "macOS: Install prerequisites"
+      if: runner.os == 'macOS'
+      timeout-minutes: 10
+      uses: $/.github/actions/brew-install
+      with:
+        formulae: xorriso
+    - name: "macOS: Give the guest the host's TSC frequency"
+      if: runner.os == 'macOS'
+      # bats.yaml explains these parameters.
+      run: scripts/patch-guest-iso.sh tsc_early_khz=auto tsc=reliable
+      env:
+        RD_RESOURCES_DIR: ${{ github.workspace }}/resources/darwin
+    - name: "macOS: Disable Spotlight indexing"
+      if: runner.os == 'macOS'
+      # Spotlight would take CPU time that the VM needs.
+      run: sudo mdutil -a -i off
     - name: Run the tests
       shell: bash
-      # TESTS is unquoted to pass each file as its own argument.
-      run: ${{ env.EXEC_COMMAND }} yarn test:e2e:qase ${TESTS}
+      run: ${{ env.EXEC_COMMAND }} yarn test:e2e:qase "$TEST.e2e.spec.ts"
       env:
-        TESTS: ${{ inputs.tests }}
+        TEST: ${{ matrix.test }}
         RD_DEBUG_ENABLED: '1'
     - name: Upload logs and traces
       if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: qase-e2e-${{ matrix.runner }}
+        name: qase-e2e-${{ matrix.runner }}-${{ matrix.test }}
         path: e2e/reports/
