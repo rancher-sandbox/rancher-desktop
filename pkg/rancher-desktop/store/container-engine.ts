@@ -175,7 +175,10 @@ class NerdctlContainerSubscriber extends Subscriber {
     this.subscription = client.docker.rdSubscribeToEvents(
       (event) => {
         const topic: string = (event as any).Topic;
-        if (topic.startsWith('/containers/')) {
+        // Don't match all of /tasks/, because containerd also sends events there
+        // for every exec, including health probes, and each fetch runs several
+        // nerdctl commands.
+        if (topic.startsWith('/containers/') || topic === '/tasks/start') {
           dispatch('fetchContainers');
         } else if (topic.startsWith('/namespaces/')) {
           dispatch('fetchNamespaces');

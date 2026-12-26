@@ -66,21 +66,21 @@ describe('container store', () => {
   });
 });
 
+function makeStore() {
+  return createStore<any>({
+    modules: {
+      'container-engine': { namespaced: true, ...ContainerEngineStore },
+      preferences:        {
+        state: { initialPreferences: { containerEngine: { name: ContainerEngine.CONTAINERD } } },
+      },
+    },
+  });
+}
+
 describe.each(['containers', 'volumes'] as const)('container store fetching %s', (type) => {
   /** The unanswered list request for each namespace. */
   let pending: Record<string, { resolve(items: unknown[]): void, reject(error: Error): void }>;
   let store: ReturnType<typeof makeStore>;
-
-  function makeStore() {
-    return createStore<any>({
-      modules: {
-        'container-engine': { namespaced: true, ...ContainerEngineStore },
-        preferences:        {
-          state: { initialPreferences: { containerEngine: { name: ContainerEngine.CONTAINERD } } },
-        },
-      },
-    });
-  }
 
   function list({ namespace }: { namespace: string }) {
     return new Promise((resolve, reject) => {
@@ -155,5 +155,35 @@ describe.each(['containers', 'volumes'] as const)('container store fetching %s',
     await fetch;
 
     expect(store.state['container-engine'][type]).toBeNull();
+  });
+});
+
+describe('container store with containerd events', () => {
+  it('fetches the containers when one starts, but not for an exec', async() => {
+    let State = 'created';
+    let sendEvent: (event: { Topic: string }) => void = () => {};
+    const listContainers = jest.fn(() => Promise.resolve([{ Id: 'web', Names: ['web'], State }]));
+    const client = {
+      docker: {
+        listContainers,
+        listNamespaces:      () => Promise.resolve([]),
+        rdSubscribeToEvents: (callback: typeof sendEvent) => {
+          sendEvent = callback;
+
+          return { unsubscribe() {} };
+        },
+      },
+    };
+    const store = makeStore();
+
+    await store.dispatch('container-engine/subscribe', { type: 'containers', client });
+    expect(store.state['container-engine'].containers.web.state).toBe('created');
+
+    State = 'running';
+    sendEvent({ Topic: '/tasks/exec-started' });
+    expect(listContainers).toHaveBeenCalledTimes(1);
+    sendEvent({ Topic: '/tasks/start' });
+    await new Promise(setImmediate);
+    expect(store.state['container-engine'].containers.web.state).toBe('running');
   });
 });
