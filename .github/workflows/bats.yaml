@@ -12,7 +12,7 @@ on:
         description: Override branch (e.g. main, or PR#)
         type: string
       tests:
-        description: 'Tests (in the tests/ directory, e.g. "containers")'
+        description: 'Tests (relative to the tests/ directory, e.g. "containers" or "../qase/upgrade")'
         default: '*'
         type: string
       platforms:
@@ -41,8 +41,8 @@ on:
         type: boolean
       # The tests ship inside the package build's bats.tar.gz, so iterating on
       # a test normally needs a full package rebuild.  'checkout' replaces
-      # only tests/; bats-core, its helper libraries, and the bundled jq still
-      # come from the package.
+      # only tests/ and qase/; bats-core, its helper libraries, and the bundled
+      # jq still come from the package.
       tests-from:
         description: Take the tests from the package build or from this checkout
         default: 'package'
@@ -95,6 +95,7 @@ jobs:
         sparse-checkout: |
           /.gitattributes
           /bats/tests/
+          /bats/qase/
         path: checkout
 
     - id: repo
@@ -122,8 +123,8 @@ jobs:
       if: inputs.tests-from == 'checkout'
       shell: bash
       run: |
-        rm -rf bats/tests
-        mv checkout/bats/tests bats/tests
+        rm -rf bats/tests bats/qase
+        mv checkout/bats/* bats/
 
     - name: Calculate tests
       id: calculate
@@ -176,6 +177,7 @@ jobs:
         sparse-checkout: |
           /.gitattributes
           /bats/tests/
+          /bats/qase/
         path: checkout
 
     - name: Install latest CI build
@@ -215,8 +217,8 @@ jobs:
       if: inputs.tests-from == 'checkout'
       shell: bash
       run: |
-        rm -rf bats/tests
-        mv checkout/bats/tests bats/tests
+        rm -rf bats/tests bats/qase
+        mv checkout/bats/* bats/
 
     - name: "Linux: Identify the user that runs the tests"
       if: runner.os == 'Linux'
@@ -264,9 +266,9 @@ jobs:
         git -C "$core_tap" checkout --quiet -B master FETCH_HEAD
         brew --version
 
-        # patch-guest-iso.sh in the next step needs xorriso. Install it here,
-        # so it comes from the pinned tap too.
-        brew install --force bash coreutils xorriso
+        # patch-guest-iso.sh in the next step needs xorriso, and some tests need
+        # zstd. Install them here, so they come from the pinned tap too.
+        brew install --force bash coreutils xorriso zstd
 
     - name: "macOS: Give the guest the host's TSC frequency"
       if: runner.os == 'macOS'
@@ -322,7 +324,7 @@ jobs:
         $ErrorActionPreference = 'Continue'
         $PSNativeCommandUseErrorActionPreference = $false
         foreach ($attempt in 1..3) {
-            wsl.exe --distribution openSUSE --user root --exec zypper --non-interactive install curl netcat-openbsd openssl util-linux
+            wsl.exe --distribution openSUSE --user root --exec zypper --non-interactive install curl netcat-openbsd openssl util-linux zstd
             if ($LASTEXITCODE -eq 0) { exit 0 }
             Write-Host "zypper install failed (attempt $attempt)"
             if ($attempt -lt 3) { Start-Sleep -Seconds ($attempt * 15) }

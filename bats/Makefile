@@ -13,15 +13,18 @@ containers:
 
 SC_EXCLUDES ?= SC1091,SC2034,SC2154,SC2218
 
+# Not every branch has a qase directory.
+LINT_DIRS = tests $(wildcard qase)
+
 .PHONY: lint
 lint:
-	find tests -name '*.bash' | xargs ./scripts/bats-lint.pl
-	find tests -name '*.bats' | xargs ./scripts/bats-lint.pl
-	find tests -name '*.bash' | xargs shellcheck -s bats -e $(SC_EXCLUDES)
-	find tests -name '*.bats' | xargs shellcheck -s bats -e $(SC_EXCLUDES)
+	find $(LINT_DIRS) -name '*.bash' | xargs ./scripts/bats-lint.pl
+	find $(LINT_DIRS) -name '*.bats' | xargs ./scripts/bats-lint.pl
+	find $(LINT_DIRS) -name '*.bash' | xargs shellcheck -s bats -e $(SC_EXCLUDES)
+	find $(LINT_DIRS) -name '*.bats' | xargs shellcheck -s bats -e $(SC_EXCLUDES)
 	find scripts ../.github/workflows/bats -name '*.sh' | xargs shellcheck -s bash -e $(SC_EXCLUDES)
-	find tests -name '*.bash' | xargs shfmt --diff
-	find tests -name '*.bats' | xargs shfmt --diff
+	find $(LINT_DIRS) -name '*.bash' | xargs shfmt --diff
+	find $(LINT_DIRS) -name '*.bats' | xargs shfmt --diff
 	find scripts ../.github/workflows/bats -name '*.sh' | xargs shfmt --diff
 
 DEPS = bin/darwin/jq bin/linux/jq
