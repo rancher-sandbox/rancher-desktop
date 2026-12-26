@@ -418,7 +418,9 @@ test.describe('Locked preferences', () => {
   // https://app.qase.io/case/RD-71
   // https://app.qase.io/case/RD-75
   test('settings stay locked after the main window was closed and reopened', async() => {
-    const { spawnfile } = electronApp.process();
+    // On Windows Playwright starts the app through a shell, so electronApp.process() is
+    // the shell.
+    const executable = await electronApp.evaluate(() => process.execPath);
     const mainScript = path.join(import.meta.dirname, '../dist/app/background.js');
 
     await page.close();
@@ -428,7 +430,7 @@ test.describe('Locked preferences', () => {
     // the same function, and the second one exits with code 201.
     const [window] = await Promise.all([
       electronApp.waitForEvent('window'),
-      expect(spawnFile(spawnfile, ['--no-sandbox', mainScript], { stdio: 'ignore' })).rejects.toMatchObject({ code: 201 }),
+      expect(spawnFile(executable, ['--no-sandbox', mainScript], { stdio: 'ignore' })).rejects.toMatchObject({ code: 201 }),
     ]);
 
     page = window;

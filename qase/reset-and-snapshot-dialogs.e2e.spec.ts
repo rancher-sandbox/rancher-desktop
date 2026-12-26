@@ -4,8 +4,8 @@ import path from 'path';
 import { expect, test } from '@playwright/test';
 
 import {
-  cancelWaitTime, clickAndWait, closeWindow, expectModal, isCI, lockFile, openWindow, resetData, seedSnapshot, settingsFile,
-  snapshotCard,
+  cancelWaitTime, clickAndWait, closeWindow, createSnapshotError, expectModal, isCI, lockFile, openWindow, resetData, seedSnapshot,
+  settingsFile, snapshotCard,
 } from './utils';
 
 import { NavPage } from '@/e2e/pages/nav-page';
@@ -20,7 +20,8 @@ import type { ElectronApplication, Locator, Page, TestInfo } from '@playwright/t
  * checks what Kubernetes resets and snapshots do to the data.
  */
 
-const cacheMarker = path.join(paths.cache, 'qase-marker');
+// On Windows a reset that keeps the cache keeps only this directory and the list of versions.
+const cacheMarker = path.join(paths.cache, 'k3s', 'qase-marker');
 
 let electronApp: ElectronApplication;
 let page: Page;
@@ -62,7 +63,7 @@ async function quitWith(button: Locator, testInfo: TestInfo) {
 }
 
 async function factoryReset(keepCache: boolean, testInfo: TestInfo) {
-  fs.mkdirSync(paths.cache, { recursive: true });
+  fs.mkdirSync(path.dirname(cacheMarker), { recursive: true });
   fs.writeFileSync(cacheMarker, '');
 
   const { factoryResetButton } = await navPage.navigateTo('Troubleshooting');
@@ -73,8 +74,11 @@ async function factoryReset(keepCache: boolean, testInfo: TestInfo) {
   await expect(keepCacheCheckbox).not.toBeChecked();
   await keepCacheCheckbox.setChecked(keepCache);
   await quitWith(dialogButton(dialog, 'Factory Reset'), testInfo);
+  // On Windows the cache is in the app's data directory.
+  const remainingFiles = keepCache && process.platform === 'win32' ? ['cache'] : undefined;
+
   // rdctl may still be deleting data after the app has quit.
-  await expect.poll(() => fs.existsSync(paths.appHome), { timeout: 60_000 }).toBe(false);
+  await expect.poll(() => fs.promises.readdir(paths.appHome).catch(() => undefined), { timeout: 60_000 }).toEqual(remainingFiles);
   expect(fs.existsSync(settingsFile)).toBe(false);
   await expect.poll(() => fs.existsSync(cacheMarker), { timeout: 60_000 }).toBe(keepCache);
 }
@@ -176,7 +180,7 @@ test.describe.serial('Kubernetes reset and Snapshots page', () => {
 
     const dialog = await openWindow(electronApp, 'SnapshotsDialog', page.locator('button.create'));
 
-    await expect(dialog.locator('.banner.error')).toContainText('settings.json', { timeout: 60_000 });
+    await expect(dialog.locator('.banner.error')).toContainText(createSnapshotError, { timeout: 60_000 });
     await checkShowLogs(dialog, testInfo);
     await closeWindow(dialog, 'Close');
     await navPage.progressBecomesReady();
@@ -194,7 +198,9 @@ test.describe.serial('Kubernetes reset and Snapshots page', () => {
     const dialog = await openWindow(electronApp, 'SnapshotsDialog', dialogButton(confirmation, 'Restore'));
 
     await expect(dialog.getByRole('heading', { name: 'Error restoring snapshot' })).toBeVisible({ timeout: 60_000 });
-    await expect(dialog.locator('.banner.error')).toContainText('settings.json');
+    // On Windows rdctl imports the WSL distros first, and the seeded snapshot doesn't have any.
+    await expect(dialog.locator('.banner.error'))
+      .toContainText(process.platform === 'win32' ? 'failed to import WSL distro' : 'settings.json');
     await checkShowLogs(dialog, testInfo);
     await quitWith(dialogButton(dialog, 'Quit Rancher Desktop'), testInfo);
   });

@@ -26,6 +26,13 @@ export const settingsFile = path.join(paths.config, 'settings.json');
 /** If this file exists when the app starts, the backend doesn't start until the file is gone. */
 export const lockFile = path.join(paths.appHome, 'backend.lock');
 
+/**
+ * Part of the error from rdctl when it creates a snapshot without a settings file.
+ * On Windows rdctl exports the WSL distros first, and that already fails, because
+ * the mock backend doesn't create any.
+ */
+export const createSnapshotError = process.platform === 'win32' ? 'failed to export WSL distro' : 'settings.json';
+
 /** How long the backend can take to start or restart, in milliseconds. */
 export const restartTimeout = 10 * 60_000;
 

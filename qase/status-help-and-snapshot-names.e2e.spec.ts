@@ -2,7 +2,9 @@ import fs from 'fs';
 
 import { expect, test } from '@playwright/test';
 
-import { closeWindow, isCI, openWindow, resetData, seedSnapshot, settingsFile, snapshotCard } from './utils';
+import {
+  closeWindow, createSnapshotError, isCI, openWindow, resetData, seedSnapshot, settingsFile, snapshotCard,
+} from './utils';
 
 import { NavPage } from '@/e2e/pages/nav-page';
 import { createDefaultSettings, startRancherDesktop, teardown, tool } from '@/e2e/utils/TestUtils';
@@ -174,7 +176,7 @@ test.describe('HTML in snapshot names', () => {
 
     const dialog = await openWindow(electronApp, 'SnapshotsDialog', page.locator('button.create'));
 
-    await expect(dialog.locator('.banner.error')).toContainText('settings.json', { timeout: 60_000 });
+    await expect(dialog.locator('.banner.error')).toContainText(createSnapshotError, { timeout: 60_000 });
     await expect(dialog.locator('.message b')).toHaveText(name);
     await expectNoInjectedImage(dialog);
     await closeWindow(dialog, 'Close');
