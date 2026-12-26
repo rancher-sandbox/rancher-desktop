@@ -60,6 +60,8 @@ func (wsl WSLImpl) UnregisterDistros(ctx context.Context) error {
 
 func (wsl WSLImpl) ExportDistro(ctx context.Context, distroName, fileName string) error {
 	cmd := exec.CommandContext(ctx, "wsl.exe", "--export", distroName, fileName)
+	// Force WSL to output UTF-8 so its messages are readable in the returned error.
+	cmd.Env = append(os.Environ(), "WSL_UTF8=1")
 	// Prevents "signals" (think ctrl+C) from affecting called subprocess
 	cmd.SysProcAttr = &windows.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
 	if output, err := cmd.Output(); err != nil {
@@ -70,6 +72,8 @@ func (wsl WSLImpl) ExportDistro(ctx context.Context, distroName, fileName string
 
 func (wsl WSLImpl) ImportDistro(ctx context.Context, distroName, installLocation, fileName string) error {
 	cmd := exec.CommandContext(ctx, "wsl.exe", "--import", distroName, installLocation, fileName, "--version", "2")
+	// Force WSL to output UTF-8 so its messages are readable in the returned error.
+	cmd.Env = append(os.Environ(), "WSL_UTF8=1")
 	// Prevents "signals" (think ctrl+C) from affecting called subprocess
 	cmd.SysProcAttr = &windows.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
 	if output, err := cmd.Output(); err != nil {
