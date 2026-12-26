@@ -22,6 +22,7 @@ class FakeUpdater extends EventEmitter {
   autoDownload = false;
   autoInstallOnAppQuit = false;
   forceDevUpdateConfig = false;
+  disableDifferentialDownload = false;
 
   constructor(public options?: unknown) {
     super();
@@ -36,7 +37,12 @@ class FakeUpdater extends EventEmitter {
     .mockResolvedValue({ updateInfo: { nextUpdateTime: Date.now() + 100_000 } });
 
   quitAndInstall = jest.fn();
+
+  downloadHelper = { cacheDir: updaterCacheDir, clear: jest.fn<() => Promise<void>>() };
+  getOrCreateDownloadHelper = () => Promise.resolve(this.downloadHelper);
 }
+
+const updaterCacheDir = path.join(os.tmpdir(), 'rd-update-state-machine-cache');
 
 const appUpdateConfigPath = path.join(os.tmpdir(), 'rd-update-state-machine-test.yaml');
 
@@ -240,6 +246,38 @@ describe('setupUpdate state machine', () => {
     updater.emit('update-available', makeInfo('v1.22.3'));
 
     expect(lastState().error).toBeUndefined();
+  });
+
+  it('does not keep downloads around for differential updates', () => {
+    expect(updater.disableDifferentialDownload).toBe(true);
+  });
+
+  it('deletes downloaded files only when no update is available', async() => {
+    const rm = jest.spyOn(fs.promises, 'rm').mockResolvedValue();
+
+    try {
+      // Let the cleanup from resetting the updater finish.
+      await flush();
+      updater.downloadHelper.clear.mockClear();
+      rm.mockClear();
+
+      updater.emit('checking-for-update');
+      updater.emit('update-available', makeInfo('v1.22.3'));
+      updater.emit('update-downloaded', makeInfo('v1.22.3'));
+      await flush();
+
+      expect(updater.downloadHelper.clear).not.toHaveBeenCalled();
+      expect(rm).not.toHaveBeenCalled();
+
+      updater.emit('checking-for-update');
+      updater.emit('update-not-available', makeInfo('v1.22.3'));
+      await flush();
+
+      expect(updater.downloadHelper.clear).toHaveBeenCalledTimes(1);
+      expect(rm).toHaveBeenCalledWith(path.join(updaterCacheDir, 'update.zip'), { force: true });
+    } finally {
+      rm.mockRestore();
+    }
   });
 
   it('installs a queued update at launch instead of checking for a new one', async() => {
