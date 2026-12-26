@@ -47,6 +47,7 @@ BuildRequires:  ImageMagick
 %if 0%{?debian}
 Requires: qemu-utils
 Requires: qemu-system-x86
+Requires: ovmf
 Requires: pass
 Requires: openssh-client
 # To enumerate system certificates
