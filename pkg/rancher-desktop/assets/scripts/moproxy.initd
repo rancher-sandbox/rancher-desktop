@@ -32,6 +32,13 @@ description_reload="Reload the proxy list."
 command="'${MOPROXY_BINARY:-/usr/sbin/moproxy}'"
 command_args="--host ${host} --port ${port} ${moproxy_remotedns} --list ${proxy_list} --policy /etc/moproxy/policy.rules ${moproxy_args}"
 command_background="yes"
+# moproxy has its own group, so that the iptables rules can recognize its connections.
+moproxy_group="moproxy"
+# iptables compares only the numeric group id. A container on the host network
+# that runs with this id would bypass the proxy too, so use an id that
+# containers are unlikely to have.
+moproxy_gid="52080"
+command_user="root:${moproxy_group}"
 pidfile="/run/${name}.pid"
 
 MOPROXY_LOGFILE="${MOPROXY_LOGFILE:-${LOG_DIR:-/var/log}/${RC_SVCNAME}.log}"
@@ -45,7 +52,14 @@ run_iptables() {
 }
 
 redirect_to_moproxy_chain() {
-	run_iptables "$1" "--$2" "$3" --protocol tcp --match multiport --dports "${ports_redirected}" --jump MOPROXY
+	local owner_match=""
+	# Don't redirect moproxy's own connections, or they would come back to it.
+	# Packets in PREROUTING arrive over a network interface, so iptables can't
+	# match them by the group of the process that sent them.
+	if [ "$3" = "OUTPUT" ]; then
+		owner_match="--match owner ! --gid-owner ${moproxy_group}"
+	fi
+	run_iptables "$1" "--$2" "$3" --protocol tcp --match multiport --dports "${ports_redirected}" ${owner_match} --jump MOPROXY
 }
 
 add_redirect_rule() {
@@ -121,6 +135,10 @@ disable() {
 	disable_redirection_to_moproxy_chain PREROUTING
 	disable_redirection_to_moproxy_chain OUTPUT
 	delete_moproxy_chain
+}
+
+start_pre() {
+	grep -q "^${moproxy_group}:" /etc/group || addgroup -S -g "${moproxy_gid}" "${moproxy_group}"
 }
 
 start_post() {
