@@ -140,6 +140,10 @@ export default defineComponent({
     ...mapTypedState('container-engine', { listedNamespace: 'namespace' }),
     ...mapTypedGetters('container-engine', ['namespace', 'supportsNamespaces', 'error']),
     rows(): RowItem[] {
+      // A menu or dialog can stay open after the list has changed. Its commands
+      // must still run in the namespace of these rows.
+      const namespace = this.listedNamespace;
+
       return Object.values(this.volumes ?? {})
         .sort((a, b) => a.Name.localeCompare(b.Name))
         .map(volume => merge({}, volume, {
@@ -163,7 +167,7 @@ export default defineComponent({
             const targets = args?.length ? args : [volume];
 
             if (await this.confirmDelete(targets)) {
-              await this.execCommand(['volume', 'rm'], targets);
+              await this.execCommand(['volume', 'rm'], targets, namespace);
             }
           },
           browseFiles: () => {
@@ -266,7 +270,7 @@ export default defineComponent({
         names:   volumes.map(volume => volume.Name),
       });
     },
-    async execCommand(args: string[], volumes: Volume[]) {
+    async execCommand(args: string[], volumes: Volume[], namespace?: string) {
       try {
         const names = volumes.map(v => v.Name);
         const [baseCommand, ...subCommands] = args;
@@ -274,8 +278,8 @@ export default defineComponent({
         console.info(`Executing command ${ args.join(' ') } on volume ${ names }`);
 
         const execOptions: { cwd: string, namespace?: string } = { cwd: '/' };
-        if (this.supportsNamespaces && this.namespace) {
-          execOptions.namespace = this.namespace;
+        if (this.supportsNamespaces && namespace) {
+          execOptions.namespace = namespace;
         }
 
         const { stderr, stdout } = await window.ddClient.docker.cli.exec(

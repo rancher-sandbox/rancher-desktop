@@ -52,7 +52,7 @@ describe.each([
           state:      { containers: null, volumes: null, namespaces: null, namespace: 'listed', selected: 'listed' },
           getters:    {
             namespace:          (state: any) => state.selected,
-            supportsNamespaces: () => false,
+            supportsNamespaces: () => true,
             error:              () => null,
           },
           mutations: {
@@ -60,7 +60,7 @@ describe.each([
               state.selected = namespace;
             },
           },
-          actions: { subscribe, unsubscribe() {} },
+          actions: { subscribe, unsubscribe() {}, fetchVolumes() {} },
         },
       },
     });
@@ -99,6 +99,18 @@ describe.each([
     store.commit('container-engine/SELECT', 'listed');
     await nextTick();
     expect(subscribe).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
+  it('runs a command in the given namespace', async() => {
+    const exec = jest.fn(() => Promise.resolve({}));
+
+    window.ddClient = { docker: { cli: { exec } } } as any;
+    const { wrapper } = mountPage();
+
+    await (wrapper.vm as any).execCommand(['rm'], [], 'other');
+
+    expect(exec).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ namespace: 'other' }));
     wrapper.unmount();
   });
 
