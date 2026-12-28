@@ -14900,7 +14900,7 @@ __metadata:
     ps-tree: "npm:1.2.0"
     rancher-icons: "rancher/icons#v2.0.21"
     raw-loader: "npm:4.0.2"
-    sass: "npm:2.1.0"
+    sass: "npm:2.2.0"
     sass-loader: "npm:17.2.0"
     semver: "npm:7.8.6"
     tar-stream: "npm:3.3.0"
@@ -15447,9 +15447,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"sass@npm:2.1.0":
-  version: 2.1.0
-  resolution: "sass@npm:2.1.0"
+"sass@npm:2.2.0":
+  version: 2.2.0
+  resolution: "sass@npm:2.2.0"
   dependencies:
     "@parcel/watcher": "npm:^2.4.1"
     chokidar: "npm:^5.0.0"
@@ -15460,7 +15460,7 @@ __metadata:
       optional: true
   bin:
     sass: sass.js
-  checksum: 10c0/49142cd1c6b291b0e9e39e80a4d65054770be808487b6cc6efce9634ef8ad63eb02fe4a07b334238ecb190dd68381c1c7e871931fa974576468ebd595b99d178
+  checksum: 10c0/9dadb5584bf253da46ef358ead1ca9bdf7504dc01bb84d310c1091796a126908a44bf6e13a4fb0dc35a9cd520b786d30371a5b58c0a61ca4b53ef76a3bdd8403
   languageName: node
   linkType: hard
 
