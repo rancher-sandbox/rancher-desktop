@@ -13172,10 +13172,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"node-forge@npm:1.4.5":
-  version: 1.4.5
-  resolution: "node-forge@npm:1.4.5"
-  checksum: 10c0/aaa5fd994f1f576b300a51cae025a05a2e6af0ba7d9222c2e81e9ca17fb51cd055dde5f9cdd06275512f737370cf41efcac3d4848aafca491793aa7f80ac66f3
+"node-forge@npm:1.5.0":
+  version: 1.5.0
+  resolution: "node-forge@npm:1.5.0"
+  checksum: 10c0/bdde87875077b7c970de1c460446a2b0658818ee6e8da98de1dc249c6ee897eb5c9784918e2e506e629765976bfd526f541a90fdd571adcd9998d6a91473285d
   languageName: node
   linkType: hard
 
@@ -14891,7 +14891,7 @@ __metadata:
     native-reg: "npm:1.1.1"
     node-abi: "npm:^4.45.0"
     node-addon-api: "npm:8"
-    node-forge: "npm:1.4.5"
+    node-forge: "npm:1.5.0"
     node-gyp: "npm:13.2.0"
     node-gyp-build: "npm:4.8.4"
     node-loader: "npm:^2.1.0"
