@@ -159,7 +159,7 @@
     "rancher-icons": "rancher/icons#v2.0.21",
     "raw-loader": "4.0.2",
     "sass": "2.1.0",
-    "sass-loader": "17.1.1",
+    "sass-loader": "17.2.0",
     "ts-jest": "29.4.15",
     "ts-loader": "^9.6.2",
     "tsconfig-paths": "4.2.0",
