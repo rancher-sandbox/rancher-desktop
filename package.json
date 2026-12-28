@@ -133,7 +133,7 @@
     "cross-spawn": "8.0.0",
     "css-loader": "7.1.5",
     "dayjs": "1.11.23",
-    "dompurify": "3.5.1",
+    "dompurify": "3.5.2",
     "ejs": "7.0.2",
     "electron": "45.8.2",
     "electron-builder": "26.18.1",
