@@ -11,6 +11,7 @@ import Electron from 'electron';
 import { VMBackend } from '@pkg/backend/backend';
 import { State } from '@pkg/backend/k8s';
 import * as kubeconfig from '@pkg/backend/kubeconfig';
+import { Steve } from '@pkg/backend/steve';
 import { Settings } from '@pkg/config/settings';
 import { onLocaleChange, t } from '@pkg/main/i18n';
 import { getIpcMainProxy } from '@pkg/main/ipcMain';
@@ -351,10 +352,6 @@ export class Tray {
       logo = this.trayIconSet.started;
       // Update the contexts as a new kubernetes context will be added
       this.updateContexts();
-      this.contextMenuItems = this.updateDashboardState(
-        this.kubernetesState === State.STARTED &&
-        this.settings.kubernetes.enabled,
-      );
     } else if (this.kubernetesState === State.ERROR) {
       // For licensing reasons, we cannot just tint the Kubernetes logo.
       // Here we're using an icon from GitHub's octicons set.
@@ -404,14 +401,19 @@ export class Tray {
         item.enabled = !this.backendIsLocked;
       });
 
+    const dashboardMenu = this.contextMenuItems.find(item => item.id === 'dashboard');
+
+    if (dashboardMenu) {
+      dashboardMenu.enabled &&= this.kubernetesState === State.STARTED &&
+        this.settings.kubernetes.enabled &&
+        Steve.getInstance().port > 0;
+    }
+
     const contextMenu = Electron.Menu.buildFromTemplate(this.contextMenuItems);
 
     this.trayMenu.setContextMenu(contextMenu);
     this.trayMenu.setImage(logo);
   }
-
-  protected updateDashboardState = (enabled = true) => this.contextMenuItems
-    .map(item => item.id === 'dashboard' ? { ...item, enabled } : item);
 
   /**
    * Update the list of Kubernetes contexts in the tray menu.
