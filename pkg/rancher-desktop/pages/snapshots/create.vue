@@ -48,11 +48,13 @@ export default defineComponent({
   },
 
   methods: {
-    goBack(event: SnapshotEvent | null) {
-      this.$router.push({
-        name:   'Snapshots',
-        params: { ...event },
-      });
+    async goBack(event: SnapshotEvent | null) {
+      await this.$router.push({ name: 'Snapshots' });
+
+      if (event) {
+        /** The main process sends this back to the Snapshots page, which only listens while it is open */
+        ipcRenderer.send('snapshot', event);
+      }
     },
 
     async submit() {
@@ -79,6 +81,10 @@ export default defineComponent({
       ipcRenderer.on('dialog/mounted', async() => {
         const error = await this.$store.dispatch('snapshots/create', { name, description });
 
+        if (snapshotCancelled) {
+          return;
+        }
+
         if (error) {
           ipcRenderer.send('dialog/error', { dialog: 'SnapshotsDialog', error });
         } else {
@@ -86,7 +92,7 @@ export default defineComponent({
 
           this.goBack({
             type:         'create',
-            result:       snapshotCancelled ? 'cancel' : 'success',
+            result:       'success',
             snapshotName: name,
             eventTime:    currentTime(),
           });
@@ -97,6 +103,7 @@ export default defineComponent({
 
       this.creating = false;
       ipcRenderer.removeAllListeners('dialog/mounted');
+      ipcRenderer.removeAllListeners('snapshot/cancel');
     },
 
     async showCreatingSnapshotDialog() {
