@@ -765,10 +765,7 @@ export default class K3sHelper extends events.EventEmitter {
         const promises = [this.filenames.exe, this.filenames.images[existsIndex]].map(async(filename) => {
           const hash = crypto.createHash('sha256');
 
-          await new Promise((resolve) => {
-            hash.on('finish', resolve);
-            fs.createReadStream(path.join(dir, filename)).pipe(hash);
-          });
+          await stream.promises.pipeline(fs.createReadStream(path.join(dir, filename)), hash);
 
           const digest = hash.digest('hex');
 
@@ -785,11 +782,7 @@ export default class K3sHelper extends events.EventEmitter {
           throw ex;
         }
 
-        if (!(ex instanceof Error)) {
-          return null;
-        }
-
-        return ex;
+        return ex as Error;
       }
     };
 
