@@ -13104,12 +13104,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"node-abi@npm:^4.2.0, node-abi@npm:^4.43.0":
+"node-abi@npm:^4.2.0":
   version: 4.43.0
   resolution: "node-abi@npm:4.43.0"
   dependencies:
     semver: "npm:^7.6.3"
   checksum: 10c0/605330ad8d02e3deacd9a287070fe8922d5f860f1b81652d2baf66951a5bdf28bf9c3cbe18f61849ddbb4ca0cc709d3be1b9ec65d8279261a12767775b7f5832
+  languageName: node
+  linkType: hard
+
+"node-abi@npm:^4.45.0":
+  version: 4.45.0
+  resolution: "node-abi@npm:4.45.0"
+  dependencies:
+    semver: "npm:^7.6.3"
+  checksum: 10c0/4215f42f6e2dd04c960fd19f0cd371980b45db6daef7173c15f6d67f81e2c3fe725d6e66672dc8bd51de435b5bcd8498e76aa48be222a8a416950f24374943f0
   languageName: node
   linkType: hard
 
@@ -14880,7 +14889,7 @@ __metadata:
     marked: "npm:18.4.2"
     mustache: "npm:4.2.0"
     native-reg: "npm:1.1.1"
-    node-abi: "npm:^4.43.0"
+    node-abi: "npm:^4.45.0"
     node-addon-api: "npm:8"
     node-forge: "npm:1.4.5"
     node-gyp: "npm:13.2.0"
