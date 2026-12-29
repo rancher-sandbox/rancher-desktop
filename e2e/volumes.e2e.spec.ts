@@ -100,6 +100,13 @@ test.describe.serial('Volumes Tests', () => {
 
   test('should browse volume files', async() => {
     const volumesPage = new VolumesPage(page);
+    const directory = volumesPage.getFileInfo('/test-dir');
+    const file = volumesPage.getFileInfo('/test-dir/test-file');
+    // The page starts a container for each directory listing, so a listing can take a while.
+    const timeout = 30_000;
+
+    await tool('docker', 'run', '--rm', '--volume', `${ testVolumeName }:/data`, 'busybox',
+      'sh', '-c', 'mkdir /data/test-dir && head -c 1536 /dev/zero > /data/test-dir/test-file');
 
     await volumesPage.browseVolumeFiles(testVolumeName);
 
@@ -107,7 +114,24 @@ test.describe.serial('Volumes Tests', () => {
       timeout: 10_000,
     });
 
+    await expect(directory.name).toHaveText('test-dir', { timeout });
+    await expect(file.row).toBeHidden();
+
+    await directory.name.click();
+    await expect(file.name).toHaveText('test-file', { timeout });
+    await expect(file.size).toHaveText('1.5 KB');
+    await expect(directory.row).toBeHidden();
+
+    await volumesPage.fileBreadcrumbs.getByText('root').click();
+    await expect(directory.row).toBeVisible({ timeout });
+    await expect(file.row).toBeHidden();
+
+    // Each directory has its own history entry.
     await page.goBack();
+    await expect(file.row).toBeVisible({ timeout });
+    await expect(directory.row).toBeHidden();
+
+    await new NavPage(page).navigateTo('Volumes');
     await volumesPage.waitForTableToLoad();
   });
 
@@ -213,26 +237,34 @@ test.describe.serial('Volumes Tests', () => {
     const volumesPage = new VolumesPage(page);
 
     const searchVolumeName = `search-test-volume-${ Date.now() }`;
+    const otherVolumeName = `other-volume-${ Date.now() }`;
 
     try {
       await tool('docker', 'volume', 'create', searchVolumeName);
+      await tool('docker', 'volume', 'create', otherVolumeName);
 
       await page.reload();
       await volumesPage.waitForTableToLoad();
       await volumesPage.waitForVolumeToAppear(searchVolumeName);
+      await volumesPage.waitForVolumeToAppear(otherVolumeName);
 
       await volumesPage.searchVolumes('search-test');
 
+      await expect(volumesPage.getVolumeRow(otherVolumeName)).toBeHidden();
       await expect(volumesPage.getVolumeRow(searchVolumeName)).toBeVisible();
 
       const isPresent = await volumesPage.isVolumePresent(searchVolumeName);
       expect(isPresent).toBe(true);
 
       await volumesPage.searchVolumes('');
+      await expect(volumesPage.getVolumeRow(otherVolumeName)).toBeVisible();
+      await expect(volumesPage.getVolumeRow(searchVolumeName)).toBeVisible();
     } finally {
-      try {
-        await tool('docker', 'volume', 'rm', searchVolumeName);
-      } catch (cleanupError) {}
+      for (const volumeName of [searchVolumeName, otherVolumeName]) {
+        try {
+          await tool('docker', 'volume', 'rm', volumeName);
+        } catch (cleanupError) {}
+      }
     }
   });
 
