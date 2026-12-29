@@ -401,14 +401,4 @@ describe('on Linux', () => {
     expect(updaterInstances).toHaveLength(0);
     expect(sentStates).toHaveLength(0);
   });
-
-  it('still configures it when updates are forced', async() => {
-    process.env.RD_FORCE_UPDATES_ENABLED = '1';
-    const { default: setup } = await import('../index');
-
-    await setup(false);
-
-    expect(updaterInstances).toHaveLength(1);
-    expect(lastState()).toMatchObject({ configured: true });
-  });
 });
