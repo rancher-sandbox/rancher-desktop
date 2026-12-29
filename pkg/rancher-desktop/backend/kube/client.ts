@@ -493,8 +493,6 @@ export class KubeClient extends events.EventEmitter {
       console.debug(`Got endpoints subsets: ${ JSON.stringify(endpoints) }`);
       const pod = await this.getActivePodFromEndpointSubsets(endpoints);
 
-      console.debug(`Got active pod: ${ JSON.stringify(pod) }`);
-
       if (!pod) {
         throw new Error(`No active pod found`);
       }
