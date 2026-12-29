@@ -4,10 +4,11 @@ import { KubernetesNav } from './kubernetes';
 import { VirtualMachineNav } from './virtualMachine';
 import { WslNav } from './wsl';
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 export class PreferencesPage {
   readonly page:            Page;
+  readonly activeTab:       Locator;
   readonly application:     ApplicationNav;
   readonly virtualMachine:  VirtualMachineNav;
   readonly containerEngine: ContainerEngineNav;
@@ -16,6 +17,7 @@ export class PreferencesPage {
 
   constructor(page: Page) {
     this.page = page;
+    this.activeTab = page.locator('.tab.active');
     this.application = new ApplicationNav(page);
     this.virtualMachine = new VirtualMachineNav(page);
     this.containerEngine = new ContainerEngineNav(page);
