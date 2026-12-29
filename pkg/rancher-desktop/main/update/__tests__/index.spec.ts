@@ -97,6 +97,10 @@ function flush(): Promise<void> {
   return jest.advanceTimersByTimeAsync(0);
 }
 
+// Linux does not configure the updater, so pretend to be elsewhere regardless of
+// where the tests run.
+const platform = jest.spyOn(os, 'platform').mockReturnValue('darwin');
+
 describe('setupUpdate state machine', () => {
   let setupUpdate: typeof import('../index').default;
   let updater: FakeUpdater;
@@ -369,5 +373,32 @@ describe('the upgrade responder override', () => {
     process.env.RD_UPGRADE_RESPONDER_URL = 'http://127.0.0.1:8314/v1/checkupgrade';
 
     await expect(optionsFromFreshSetup()).resolves.not.toHaveProperty('upgradeServer');
+  });
+});
+
+describe('on Linux', () => {
+  beforeAll(() => {
+    fs.writeFileSync(appUpdateConfigPath, '{}');
+  });
+
+  afterAll(() => {
+    fs.rmSync(appUpdateConfigPath, { force: true });
+    platform.mockReturnValue('darwin');
+  });
+
+  beforeEach(() => {
+    delete process.env.RD_FORCE_UPDATES_ENABLED;
+    platform.mockReturnValue('linux');
+    updaterInstances.length = 0;
+    sentStates.length = 0;
+    jest.resetModules();
+  });
+
+  it('does not configure the updater', async() => {
+    const { default: setup } = await import('../index');
+
+    await expect(setup(true)).resolves.toBe(false);
+    expect(updaterInstances).toHaveLength(0);
+    expect(sentStates).toHaveLength(0);
   });
 });

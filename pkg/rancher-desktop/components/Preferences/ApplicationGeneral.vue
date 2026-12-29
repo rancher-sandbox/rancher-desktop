@@ -1,4 +1,5 @@
 <script lang="ts">
+import os from 'os';
 
 import { defineComponent } from 'vue';
 import { mapGetters } from 'vuex';
@@ -25,6 +26,9 @@ export default defineComponent({
     ...mapGetters('i18n', ['availableLocales']),
     isSudoAllowed(): boolean {
       return this.preferences?.application?.adminAccess ?? false;
+    },
+    hasAutomaticUpdates(): boolean {
+      return os.platform() !== 'linux';
     },
     canAutoUpdate(): boolean {
       return this.preferences?.application.updater.enabled ?? false;
@@ -90,6 +94,7 @@ export default defineComponent({
       />
     </rd-fieldset>
     <rd-fieldset
+      v-if="hasAutomaticUpdates"
       data-test="automaticUpdates"
       :legend-text="t('application.general.automaticUpdates.legendText')"
     >

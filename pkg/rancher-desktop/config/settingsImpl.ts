@@ -139,7 +139,7 @@ function finishConfiguringSettings(cfg: Settings, deploymentProfiles: Deployment
   if (process.env.RD_FORCE_UPDATES_ENABLED) {
     console.debug('updates enabled via RD_FORCE_UPDATES_ENABLED');
     cfg.application.updater.enabled = true;
-  } else if (os.platform() === 'linux' && !process.env.APPIMAGE) {
+  } else if (os.platform() === 'linux') {
     cfg.application.updater.enabled = false;
   } else {
     const appVersion = process.env.RD_VERSION ?? 'unknown?';
