@@ -236,7 +236,6 @@ func (b *bindManager) mungeContainersCreateRequest(req *http.Request, contextVal
 	if err != nil {
 		return err
 	}
-	logrus.WithField("body", fmt.Sprintf("%+v", body)).Trace("read body")
 
 	// The list of bindings
 	binds := make(map[string]string)

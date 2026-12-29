@@ -78,44 +78,7 @@ func Serve(ctx context.Context, endpoint string, dialer func(ctx context.Context
 
 	logWriter := logrus.StandardLogger().Writer()
 	defer logWriter.Close()
-	munger := newRequestMunger()
-	proxy := &util.ReverseProxy{
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return dialer(ctx)
-		},
-		Director: func(req *http.Request) {
-			logrus.WithField("request", req).
-				WithField("headers", req.Header).
-				WithField("url", req.URL).
-				Debug("got proxy request")
-			// The incoming URL is relative (to the root of the server); we need
-			// to add scheme and host ("http://proxy.invalid/") to it.
-			req.URL.Scheme = "http"
-			req.URL.Host = "proxy.invalid"
-
-			originalReq := *req
-			originalURL := *req.URL
-			originalReq.URL = &originalURL
-			err := munger.MungeRequest(req, dialer)
-			if err != nil {
-				logrus.WithError(err).
-					WithField("original request", originalReq).
-					WithField("modified request", req).
-					Error("could not munge request")
-			}
-		},
-		ModifyResponse: func(resp *http.Response) error {
-			logEntry := logrus.WithField("response", resp)
-			defer func() { logEntry.Debug("got backend response") }()
-
-			err := munger.MungeResponse(resp, dialer)
-			if err != nil {
-				return err
-			}
-			return nil
-		},
-		ErrorLog: log.New(logWriter, "", 0),
-	}
+	proxy := newProxy(dialer, log.New(logWriter, "", 0))
 
 	server := &http.Server{
 		ReadHeaderTimeout: time.Minute,
@@ -134,6 +97,44 @@ func Serve(ctx context.Context, endpoint string, dialer func(ctx context.Context
 	}
 
 	return nil
+}
+
+// newProxy returns the reverse proxy that munges requests to dockerd and the
+// responses from it.  It uses the given function to connect to dockerd.
+func newProxy(dialer func(ctx context.Context) (net.Conn, error), errorLog *log.Logger) *util.ReverseProxy {
+	munger := newRequestMunger()
+	return &util.ReverseProxy{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return dialer(ctx)
+		},
+		Director: func(req *http.Request) {
+			// Log only the method and path, because the headers and the query
+			// can contain credentials.
+			logEntry := logrus.WithField("method", req.Method).
+				WithField("path", req.URL.Path)
+			logEntry.Debug("got proxy request")
+			// The incoming URL is relative (to the root of the server); we need
+			// to add scheme and host ("http://proxy.invalid/") to it.
+			req.URL.Scheme = "http"
+			req.URL.Host = "proxy.invalid"
+
+			err := munger.MungeRequest(req, dialer)
+			if err != nil {
+				logEntry.WithError(err).Error("could not munge request")
+			}
+		},
+		ModifyResponse: func(resp *http.Response) error {
+			logEntry := logrus.WithField("response", resp)
+			defer func() { logEntry.Debug("got backend response") }()
+
+			err := munger.MungeResponse(resp, dialer)
+			if err != nil {
+				return err
+			}
+			return nil
+		},
+		ErrorLog: errorLog,
+	}
 }
 
 // requestMunger is used to modify the incoming http.Request as required.
