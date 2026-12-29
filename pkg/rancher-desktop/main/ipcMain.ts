@@ -14,7 +14,24 @@ function removeCircularReferences(property: string | symbol, value: any): any {
   return value;
 }
 
-export function makeArgsPrintable(args: any[]): string[] {
+/**
+ * Channels whose arguments can contain credentials, such as text typed into a
+ * container shell, or environment variables, HTTP headers and URLs from
+ * extensions.
+ */
+const channelsWithSecrets = new Set<string>([
+  'container-exec/input',
+  'extensions/open-external',
+  'extensions/spawn/blocking',
+  'extensions/spawn/streaming',
+  'extensions/vm/http-fetch',
+] satisfies (keyof IpcMainEvents | keyof IpcMainInvokeEvents)[]);
+
+export function makeArgsPrintable(channel: string, args: any[]): string[] {
+  if (channelsWithSecrets.has(channel)) {
+    return ['<hidden>'];
+  }
+
   const maxPrintableArgLength = 500;
   const printableArgs = args.map((arg) => {
     let printableArg = JSON.stringify(arg, removeCircularReferences) ?? 'undefined';
@@ -83,7 +100,7 @@ class IpcMainProxyImpl implements IpcMainProxy {
 
   on(channel: string, listener: Listener): this {
     const wrapper: Listener = (event, ...args) => {
-      const printableArgs = makeArgsPrintable(args);
+      const printableArgs = makeArgsPrintable(channel, args);
 
       this.logger.debug(`ipcMain: "${ channel }" triggered with arguments: ${ printableArgs.join(', ') }`);
       listener(event, ...args);
@@ -102,7 +119,7 @@ class IpcMainProxyImpl implements IpcMainProxy {
 
   prependListener(channel: string, listener: Listener): this {
     const wrapper: Listener = (event, ...args) => {
-      const printableArgs = makeArgsPrintable(args);
+      const printableArgs = makeArgsPrintable(channel, args);
 
       this.logger.debug(`ipcMain: "${ channel }" triggered with arguments: ${ printableArgs.join(', ') }`);
       listener(event, ...args);
@@ -117,7 +134,7 @@ class IpcMainProxyImpl implements IpcMainProxy {
 
   once(channel: string, listener: Listener): this {
     const wrapper: Listener = (event, ...args) => {
-      const printableArgs = makeArgsPrintable(args);
+      const printableArgs = makeArgsPrintable(channel, args);
 
       this.logger.debug(`ipcMain: "${ channel }" triggered with arguments: ${ printableArgs.join(', ') }`);
       listener(event, ...args);
@@ -132,7 +149,7 @@ class IpcMainProxyImpl implements IpcMainProxy {
 
   prependOnceListener(channel: string, listener: Listener): this {
     const wrapper: Listener = (event, ...args) => {
-      const printableArgs = makeArgsPrintable(args);
+      const printableArgs = makeArgsPrintable(channel, args);
 
       this.logger.debug(`ipcMain: "${ channel }" triggered with arguments: ${ printableArgs.join(', ') }`);
       listener(event, ...args);
@@ -202,7 +219,7 @@ class IpcMainProxyImpl implements IpcMainProxy {
 
   handle(channel: string, handler: Handler): void {
     const wrapper: Handler = (event, ...args) => {
-      const printableArgs = makeArgsPrintable(args);
+      const printableArgs = makeArgsPrintable(channel, args);
 
       this.logger.debug(`ipcMain: "${ channel }" handle called with: ${ printableArgs.join(', ') }`);
 
@@ -214,7 +231,7 @@ class IpcMainProxyImpl implements IpcMainProxy {
 
   handleOnce(channel: string, handler: Handler) {
     const wrapper: Handler = (event, ...args) => {
-      const printableArgs = makeArgsPrintable(args);
+      const printableArgs = makeArgsPrintable(channel, args);
 
       this.logger.debug(`ipcMain: "${ channel }" handle called with: ${ printableArgs.join(', ') }`);
 

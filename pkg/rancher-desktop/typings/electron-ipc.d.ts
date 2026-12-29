@@ -11,6 +11,8 @@ import type { Direction, RecursivePartial } from '@pkg/utils/typeUtils';
 /**
  * IpcMainEvents describes events the renderer can send to the main process,
  * i.e. ipcRenderer.send() -> ipcMain.on().
+ * If the arguments can contain credentials, add the channel to
+ * `channelsWithSecrets` in `main/ipcMain.ts`, to keep them out of the logs.
  */
 export interface IpcMainEvents {
   'backend-state-check':   () => string;
@@ -125,6 +127,8 @@ export interface IpcMainEvents {
 /**
  * IpcMainInvokeEvents describes handlers describes RPC calls the renderer can
  * invoke on the main process, i.e. ipcRenderer.invoke() -> ipcMain.handle()
+ * If the arguments can contain credentials, add the channel to
+ * `channelsWithSecrets` in `main/ipcMain.ts`, to keep them out of the logs.
  */
 export interface IpcMainInvokeEvents {
   'get-locked-fields':         () => import('@pkg/config/settings').LockedSettingsType;
