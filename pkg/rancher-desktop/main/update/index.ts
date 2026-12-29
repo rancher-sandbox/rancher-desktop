@@ -86,8 +86,8 @@ function isLonghornUpdateInfo(info: UpdateInfo | LonghornUpdateInfo): info is Lo
 async function getUpdater(): Promise<AppUpdater | undefined> {
   let updater: AppUpdater;
 
-  // Linux packages are not published on GitHub, so there is nothing for the
-  // updater to download there; forcing updates still allows testing it.
+  // The AppImage is not published on GitHub, so there is nothing for the updater
+  // to download on Linux; forcing updates still allows testing it.
   if (os.platform() === 'linux' && !process.env.RD_FORCE_UPDATES_ENABLED) {
     return undefined;
   }

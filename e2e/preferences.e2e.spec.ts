@@ -58,7 +58,11 @@ test.describe.serial('Main App Test', () => {
     await expect(application.tabGeneral).toHaveText('General');
     await expect(application.tabBehavior).toBeVisible();
 
-    await expect(application.automaticUpdates).toBeVisible();
+    if (os.platform() !== 'linux') {
+      await expect(application.automaticUpdates).toBeVisible();
+    } else {
+      await expect(application.automaticUpdates).not.toBeVisible();
+    }
     await expect(application.statistics).toBeVisible();
     await expect(application.autoStart).not.toBeVisible();
     await expect(application.pathManagement).not.toBeVisible();
