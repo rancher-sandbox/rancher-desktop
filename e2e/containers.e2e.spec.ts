@@ -397,26 +397,31 @@ test.describe.serial('Container Shell Tab', () => {
     const shellPage = new ContainerShellPage(page);
     // Unique marker avoids false positives from any earlier terminal history.
     const marker = `RDTEST_${ Date.now() }`;
-    await shellPage.runCommand(`echo ${ marker }`);
-    await shellPage.waitForOutput(marker);
+    // The terminal also shows the typed command, so let the shell compute part of the output.
+    await shellPage.runCommand(`echo ${ marker }_$((6 * 7))`);
+    await shellPage.waitForOutput(`${ marker }_42`);
   });
 
   test('should preserve the session when switching between Logs and Shell tabs', async() => {
     const shellPage = new ContainerShellPage(page);
     const logsTab = page.getByTestId('tab-logs');
-    // A unique marker is required: we must distinguish "this exact output is
-    // still in the buffer" from "the shell printed something similar".
-    const marker = `RDTEST_PERSIST_${ Date.now() }`;
+    const value = `${ Date.now() }`;
 
-    await shellPage.runCommand(`echo ${ marker }`);
-    await shellPage.waitForOutput(marker);
+    // The prompt can appear in the middle of the typed command, so wait for the command's output.
+    await shellPage.runCommand(`rdtest=${ value }; echo SET_$rdtest`);
+    await shellPage.waitForOutput(`SET_${ value }`);
 
     // Switch to Logs and back.
     await logsTab.click();
     await shellPage.clickTab();
+    await shellPage.waitForShellReady();
 
-    // History must still be visible — session was preserved.
-    await shellPage.waitForOutput(marker);
+    // History must still be visible.
+    await shellPage.waitForOutput(`SET_${ value }`);
+
+    // Only the original shell process knows the variable.
+    await shellPage.runCommand('echo PERSIST_$rdtest');
+    await shellPage.waitForOutput(`PERSIST_${ value }`);
   });
 
   test('should show the unsupported banner for containers without script', async() => {
