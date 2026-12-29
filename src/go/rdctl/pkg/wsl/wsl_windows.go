@@ -12,6 +12,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"github.com/rancher-sandbox/rancher-desktop/src/go/rdctl/pkg/lima"
+	"github.com/rancher-sandbox/rancher-desktop/src/go/rdctl/pkg/runner"
 )
 
 type WSL interface {
@@ -63,6 +64,9 @@ func (wsl WSLImpl) ExportDistro(ctx context.Context, distroName, fileName string
 	// Prevents "signals" (think ctrl+C) from affecting called subprocess
 	cmd.SysProcAttr = &windows.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
 	if output, err := cmd.Output(); err != nil {
+		if ctx.Err() != nil {
+			return runner.ErrContextDone
+		}
 		return fmt.Errorf("failed to export WSL distro %q: %w", distroName, wrapWSLError(output, err))
 	}
 	return nil

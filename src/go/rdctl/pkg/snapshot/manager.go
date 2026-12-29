@@ -143,6 +143,10 @@ func (manager *Manager) Create(ctx context.Context, name, description string) (S
 			err = unlockErr
 		}
 	}()
+	// Lock also succeeds when the user cancels while the backend is stopping.
+	if contextIsDone(ctx) {
+		return snapshot, runner.ErrContextDone
+	}
 	// (Re)validate the name after acquiring the lock in case another process created a snapshot with the same name
 	if err := manager.ValidateName(name); err != nil {
 		return snapshot, err

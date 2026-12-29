@@ -2,20 +2,220 @@ package snapshot
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	"github.com/rancher-sandbox/rancher-desktop/src/go/rdctl/pkg/client"
+	"github.com/rancher-sandbox/rancher-desktop/src/go/rdctl/pkg/config"
+	"github.com/rancher-sandbox/rancher-desktop/src/go/rdctl/pkg/lock"
+	"github.com/rancher-sandbox/rancher-desktop/src/go/rdctl/pkg/paths"
 	"github.com/rancher-sandbox/rancher-desktop/src/go/rdctl/pkg/runner"
 )
 
 type TestFile struct {
 	Path     string
 	Contents string
+}
+
+// cancellingSnapshotter cancels the operation while it creates the snapshot files.
+type cancellingSnapshotter struct {
+	Snapshotter
+	cancel context.CancelFunc
+}
+
+func (s cancellingSnapshotter) CreateFiles(context.Context, *paths.Paths, string) error {
+	s.cancel()
+	return runner.ErrContextDone
+}
+
+// fakeBackend implements the backend_state endpoint of the application.
+type fakeBackend struct {
+	mu         sync.Mutex
+	state      string
+	requests   []string
+	onStopping func() // called when a client sees the state STOPPING
+	stopped    string // the state after STOPPING
+}
+
+func (b *fakeBackend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if r.Method == http.MethodPut {
+		var desired client.BackendState
+		if err := json.NewDecoder(r.Body).Decode(&desired); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		b.requests = append(b.requests, fmt.Sprintf("%s requested while %s", desired.VMState, b.state))
+		b.state = desired.VMState
+		if desired.VMState == "STOPPED" {
+			b.state = "STOPPING"
+		}
+		return
+	}
+	_ = json.NewEncoder(w).Encode(client.BackendState{VMState: b.state})
+	if b.state == "STOPPING" {
+		b.onStopping()
+		b.state = b.stopped
+	}
+}
+
+// startFakeBackend starts a fake backend and points BackendLock at it.
+func startFakeBackend(t *testing.T) *fakeBackend {
+	backend := &fakeBackend{state: "STARTED", onStopping: func() {}, stopped: "STOPPED"}
+	server := httptest.NewServer(backend)
+	t.Cleanup(server.Close)
+	contents, err := json.Marshal(config.ConnectionInfo{
+		User:     "user",
+		Password: "password",
+		Port:     server.Listener.Addr().(*net.TCPAddr).Port,
+	})
+	if err != nil {
+		t.Fatalf("failed to encode connection info: %s", err)
+	}
+	// The config package remembers this path after the first test. The path is
+	// relative, so each test still reads the file in its own directory.
+	t.Chdir(t.TempDir())
+	config.DefaultConfigPath = "rd-engine.json"
+	if err := os.WriteFile(config.DefaultConfigPath, contents, 0o600); err != nil {
+		t.Fatalf("failed to write connection info: %s", err)
+	}
+	return backend
+}
+
+func TestCancelRemovesLockFile(t *testing.T) {
+	appPaths, _ := populateFiles(t, true)
+	appPaths.AppHome = t.TempDir()
+	manager := newTestManager(appPaths)
+	manager.BackendLocker = &lock.BackendLock{}
+	backend := startFakeBackend(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// The backend stays in the state STOPPING until this function returns.
+	backend.onStopping = func() {
+		cancel()
+		for range 200 {
+			if _, err := os.Stat(filepath.Join(appPaths.AppHome, "backend.lock")); errors.Is(err, os.ErrNotExist) {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Error("the lock file still exists two seconds after the operation was cancelled")
+	}
+	if _, err := manager.Create(ctx, "test-snapshot", ""); !errors.Is(err, runner.ErrContextDone) {
+		t.Errorf("Create returned error %v (expected %v)", err, runner.ErrContextDone)
+	}
+}
+
+func TestCreateCancelled(t *testing.T) {
+	stopAndRestart := []string{"STOPPED requested while STARTED", "STARTED requested while STOPPED"}
+	for cancelled, expected := range map[string][]string{
+		"before it starts":             nil,
+		"while the backend stops":      stopAndRestart,
+		"while files are being copied": stopAndRestart,
+	} {
+		t.Run("Create cancelled "+cancelled+" should end with the backend running", func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			appPaths, _ := populateFiles(t, true)
+			appPaths.AppHome = t.TempDir()
+			manager := newTestManager(appPaths)
+			manager.BackendLocker = &lock.BackendLock{}
+			backend := startFakeBackend(t)
+			switch cancelled {
+			case "before it starts":
+				cancel()
+			case "while the backend stops":
+				backend.onStopping = cancel
+			default:
+				manager.Snapshotter = cancellingSnapshotter{cancel: cancel}
+			}
+
+			if _, err := manager.Create(ctx, "test-snapshot", ""); !errors.Is(err, runner.ErrContextDone) {
+				t.Errorf("Create returned error %v (expected %v)", err, runner.ErrContextDone)
+			}
+
+			backend.mu.Lock()
+			defer backend.mu.Unlock()
+			if !slices.Equal(backend.requests, expected) {
+				t.Errorf("unexpected backend requests %q (expected %q)", backend.requests, expected)
+			}
+			// A file left in AppHome would be the lock file.
+			for _, dir := range []string{appPaths.AppHome, appPaths.Snapshots} {
+				if leftovers, _ := filepath.Glob(filepath.Join(dir, "*")); len(leftovers) != 0 {
+					t.Errorf("files left behind: %q", leftovers)
+				}
+			}
+		})
+	}
+}
+
+func TestRestoreRestartsBackendUnlessDataWasReset(t *testing.T) {
+	stop, start := "STOPPED requested while STARTED", "STARTED requested while STOPPED"
+	for _, test := range []struct {
+		name        string
+		cancel      bool
+		expectedErr error
+		requests    []string
+	}{
+		{"completed", false, nil, []string{stop, start}},
+		{"cancelled while the backend stops", true, runner.ErrContextDone, []string{stop, start}},
+		{"failed after a data reset", false, ErrDataReset, []string{stop}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			appPaths, _ := populateFiles(t, true)
+			appPaths.AppHome = t.TempDir()
+			manager := newTestManager(appPaths)
+			snapshot, err := manager.Create(context.Background(), "test-snapshot", "")
+			if err != nil {
+				t.Fatalf("failed to create snapshot: %s", err)
+			}
+			if errors.Is(test.expectedErr, ErrDataReset) {
+				if err := os.Remove(filepath.Join(manager.SnapshotDirectory(snapshot), "settings.json")); err != nil {
+					t.Fatalf("failed to remove settings.json: %s", err)
+				}
+			}
+			manager.BackendLocker = &lock.BackendLock{}
+			backend := startFakeBackend(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if test.cancel {
+				backend.onStopping = cancel
+			}
+			if err := manager.Restore(ctx, "test-snapshot"); !errors.Is(err, test.expectedErr) {
+				t.Errorf("Restore returned error %v (expected %v)", err, test.expectedErr)
+			}
+			backend.mu.Lock()
+			defer backend.mu.Unlock()
+			if !slices.Equal(backend.requests, test.requests) {
+				t.Errorf("unexpected backend requests %q (expected %q)", backend.requests, test.requests)
+			}
+		})
+	}
+}
+
+func TestCreateBackendFailsToStop(t *testing.T) {
+	appPaths, _ := populateFiles(t, true)
+	appPaths.AppHome = t.TempDir()
+	manager := newTestManager(appPaths)
+	manager.BackendLocker = &lock.BackendLock{}
+	startFakeBackend(t).stopped = "ERROR"
+	_, err := manager.Create(context.Background(), "test-snapshot", "")
+	if err == nil || !strings.Contains(err.Error(), "the backend reported an error") {
+		t.Errorf("unexpected error: %v", err)
+	}
 }
 
 func TestManager(t *testing.T) {

@@ -77,7 +77,10 @@ func createSnapshot(ctx context.Context, args []string) error {
 	})
 	defer stopAfterFunc()
 	_, err = manager.Create(notifyCtx, name, snapshotDescription)
-	if err != nil && !errors.Is(err, runner.ErrContextDone) {
+	if errors.Is(err, runner.ErrContextDone) {
+		return nil
+	}
+	if err != nil {
 		return fmt.Errorf("failed to create snapshot: %w", err)
 	}
 
