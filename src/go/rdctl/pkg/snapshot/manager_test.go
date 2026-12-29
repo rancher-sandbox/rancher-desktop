@@ -29,6 +29,16 @@ type TestFile struct {
 	Contents string
 }
 
+// failingUnlock is a backend lock that cannot restart the backend.
+type failingUnlock struct {
+	lock.MockBackendLock
+	err error
+}
+
+func (l *failingUnlock) Unlock(context.Context, *paths.Paths, bool) error {
+	return l.err
+}
+
 // cancellingSnapshotter cancels the operation while it creates the snapshot files.
 type cancellingSnapshotter struct {
 	Snapshotter
@@ -219,6 +229,39 @@ func TestCreateBackendFailsToStop(t *testing.T) {
 }
 
 func TestManager(t *testing.T) {
+	for _, cancelled := range []bool{false, true} {
+		t.Run(fmt.Sprintf("Create and Restore should return the error when the backend fails to restart, with cancelled = %t", cancelled), func(t *testing.T) {
+			appPaths, _ := populateFiles(t, true)
+			manager := newTestManager(appPaths)
+			if _, err := manager.Create(context.Background(), "existing", ""); err != nil {
+				t.Fatalf("failed to create snapshot: %s", err)
+			}
+			unlockErr := errors.New("failed to restart backend")
+			manager.BackendLocker = &failingUnlock{err: unlockErr}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if cancelled {
+				cancel()
+			}
+			if _, err := manager.Create(ctx, "test-snapshot", ""); !errors.Is(err, unlockErr) {
+				t.Errorf("Create returned error %v (expected %v)", err, unlockErr)
+			} else if errors.Is(err, ErrNotRestarted) == cancelled {
+				t.Errorf("Create returned error %v (expected ErrNotRestarted: %t)", err, !cancelled)
+			}
+			if err := manager.Restore(ctx, "existing"); !errors.Is(err, unlockErr) {
+				t.Errorf("Restore returned error %v (expected %v)", err, unlockErr)
+			} else if errors.Is(err, ErrNotRestarted) == cancelled {
+				t.Errorf("Restore returned error %v (expected ErrNotRestarted: %t)", err, !cancelled)
+			}
+			if !cancelled {
+				_, err := manager.Create(ctx, "existing", "")
+				if !errors.Is(err, unlockErr) || !strings.Contains(err.Error(), "already exists") {
+					t.Errorf("Create returned error %v (expected both errors)", err)
+				}
+			}
+		})
+	}
+
 	t.Run("ValidateName should disallow two snapshots with the same name, but only when the first is complete", func(t *testing.T) {
 		paths, _ := populateFiles(t, true)
 		manager := newTestManager(paths)

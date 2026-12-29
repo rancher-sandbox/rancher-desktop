@@ -46,6 +46,9 @@ func restoreSnapshot(name string) error {
 	})
 	defer stopAfterFunc()
 	err = manager.Restore(ctx, name)
+	if errors.Is(err, snapshot.ErrNotRestarted) {
+		return err
+	}
 	if err != nil && !errors.Is(err, runner.ErrContextDone) {
 		return fmt.Errorf("failed to restore snapshot %q: %w", name, err)
 	}

@@ -118,8 +118,11 @@ func (manager *Manager) writeMetadataFile(snapshot Snapshot) error {
 	return nil
 }
 
+// ErrNotRestarted means that Create or Restore finished, but Unlock failed.
+var ErrNotRestarted = errors.New("the snapshot operation finished, but the backend was not restarted")
+
 // Create a new snapshot.
-func (manager *Manager) Create(ctx context.Context, name, description string) (Snapshot, error) {
+func (manager *Manager) Create(ctx context.Context, name, description string) (_ Snapshot, err error) {
 	id, err := uuid.NewRandom()
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("failed to generate ID for snapshot: %w", err)
@@ -138,10 +141,7 @@ func (manager *Manager) Create(ctx context.Context, name, description string) (S
 		if err != nil {
 			os.RemoveAll(manager.SnapshotDirectory(snapshot))
 		}
-		unlockErr := manager.Unlock(ctx, manager.Paths, true)
-		if err == nil {
-			err = unlockErr
-		}
+		err = withUnlockError(err, manager.Unlock(ctx, manager.Paths, true))
 	}()
 	// Lock also succeeds when the user cancels while the backend is stopping.
 	if contextIsDone(ctx) {
@@ -220,11 +220,8 @@ func (manager *Manager) Restore(ctx context.Context, name string) (err error) {
 		return err
 	}
 	defer func() {
-		// Restart the backend only if a data reset occurred
-		unlockErr := manager.Unlock(ctx, manager.Paths, !errors.Is(err, ErrDataReset))
-		if err == nil {
-			err = unlockErr
-		}
+		// Restart the backend unless the data was reset
+		err = withUnlockError(err, manager.Unlock(ctx, manager.Paths, !errors.Is(err, ErrDataReset)))
 	}()
 	// If the context is marked done (i.e. the user cancelled the
 	// operation) we can avoid running RestoreFiles() and thus avoid
@@ -237,6 +234,22 @@ func (manager *Manager) Restore(ctx context.Context, name string) (err error) {
 	}
 
 	return nil
+}
+
+// withUnlockError combines the error from an operation with the error from
+// Unlock. The commands treat a cancelled operation as a success, so including
+// its error would hide unlockErr.
+func withUnlockError(err, unlockErr error) error {
+	switch {
+	case unlockErr == nil:
+		return err
+	case err == nil:
+		return fmt.Errorf("%w: %w", ErrNotRestarted, unlockErr)
+	case errors.Is(err, runner.ErrContextDone):
+		return unlockErr
+	default:
+		return errors.Join(err, unlockErr)
+	}
 }
 
 func checkForInvalidCharacter(name string) error {
