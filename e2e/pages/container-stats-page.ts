@@ -29,6 +29,37 @@ export class ContainerStatsPage {
     await this.tab.click();
   }
 
+  /**
+   * Copy the text in each chart to a `data-drawn-text` attribute of its canvas,
+   * where a test can read it. Call this before the charts are drawn.
+   */
+  async recordChartText() {
+    await this.page.evaluate(() => {
+      const { clearRect, fillText } = CanvasRenderingContext2D.prototype;
+
+      // Chart.js clears the canvas before it redraws the chart, so drop the old text too.
+      CanvasRenderingContext2D.prototype.clearRect = function(...args) {
+        this.canvas.dataset.drawnText = '';
+        clearRect.apply(this, args);
+      };
+      CanvasRenderingContext2D.prototype.fillText = function(...args) {
+        this.canvas.dataset.drawnText += `${ args[0] }\n`;
+        fillText.apply(this, args);
+      };
+    });
+  }
+
+  /**
+   * Hover over a chart and wait until its tooltip shows a value other than zero for the series.
+   * This only works after a call to `recordChartText`.
+   */
+  async waitForChartValue(chart: Locator, series: string, timeout = 30_000) {
+    const canvas = chart.locator('canvas');
+
+    await canvas.hover();
+    await expect(canvas).toHaveAttribute('data-drawn-text', new RegExp(`^ ?${ series }: .*[1-9]`, 'm'), { timeout });
+  }
+
   async waitForCharts(timeout = 20_000) {
     await expect(this.cpuChart).toBeVisible({ timeout });
     await expect(this.memoryChart).toBeVisible({ timeout });

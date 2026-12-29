@@ -447,6 +447,7 @@ test.describe.serial('Container Shell Tab', () => {
 test.describe.serial('Container Info Tab', () => {
   let electronApp: ElectronApplication;
   let infoContainerId: string;
+  const infoContainerName = `rdtest-info-${ Date.now() }`;
 
   test.beforeAll(async({ colorScheme }, testInfo) => {
     [electronApp, page] = await startSlowerDesktop(testInfo, {
@@ -457,11 +458,12 @@ test.describe.serial('Container Info Tab', () => {
     const navPage = new NavPage(page);
     await navPage.progressBecomesReady();
 
-    // Run a named alpine container with a known env var so we can assert on it.
+    // Run a named alpine container with a known env var and volume so we can assert on them.
     const output = await tool(
       'docker', 'run', '--detach',
       '--env', 'RDTEST_VAR=hello',
-      '--name', `rdtest-info-${ Date.now() }`,
+      '--volume', '/rdtest-data',
+      '--name', infoContainerName,
       'alpine', 'sleep', 'infinity',
     );
     infoContainerId = output.trim();
@@ -476,7 +478,7 @@ test.describe.serial('Container Info Tab', () => {
   test.afterAll(async({ colorScheme }, testInfo) => {
     if (infoContainerId) {
       try {
-        await tool('docker', 'rm', '-f', infoContainerId);
+        await tool('docker', 'rm', '--force', '--volumes', infoContainerId);
       } catch {}
     }
     await teardown(electronApp, testInfo);
@@ -493,29 +495,27 @@ test.describe.serial('Container Info Tab', () => {
 
     await infoPage.waitForData();
 
-    // ID should be exactly 12 hex chars.
-    const id = await infoPage.getSummaryValue('info-row-id');
-
-    expect(id).toMatch(/^[a-f0-9]{12}$/);
-
-    // Name should not start with '/'.
-    const name = await infoPage.getSummaryValue('info-row-name');
-
-    expect(name).not.toMatch(/^\//);
-
-    // Image row should be non-empty.
-    const image = await infoPage.getSummaryValue('info-row-image');
-
-    expect(image).not.toBe('');
+    expect(await infoPage.getSummaryValue('info-row-id')).toBe(infoContainerId.substring(0, 12));
+    expect(await infoPage.getSummaryValue('info-row-name')).toBe(infoContainerName);
+    expect(await infoPage.getSummaryValue('info-row-image')).toBe('alpine');
   });
 
   test('summary table shows IP address', async() => {
     const infoPage = new ContainerInspectPage(page);
 
-    // IP row is always rendered; value is either an IP or '—'.
-    const ip = await infoPage.getSummaryValue('info-row-ip');
+    const ip = await tool('docker', 'inspect', '--format', '{{.NetworkSettings.Networks.bridge.IPAddress}}', infoContainerId);
 
-    expect(ip).not.toBe('');
+    expect(ip.trim()).not.toBe('');
+    expect(await infoPage.getSummaryValue('info-row-ip')).toBe(ip.trim());
+  });
+
+  test('environment and command sections show the container settings', async() => {
+    const infoPage = new ContainerInspectPage(page);
+
+    await infoPage.envSection.locator('summary').click();
+    await expect(infoPage.envSection.getByRole('row', { name: 'RDTEST_VAR hello', exact: true })).toBeVisible();
+    await infoPage.commandSection.locator('summary').click();
+    await expect(infoPage.commandSection.getByRole('cell', { name: 'sleep infinity', exact: true })).toBeVisible();
   });
 
   test('ports section is always visible', async() => {
@@ -534,6 +534,7 @@ test.describe.serial('Container Info Tab', () => {
     await infoPage.mountsSection.locator('summary').click();
     // After opening the <details>, the section body should appear.
     await expect(infoPage.mountsSection).toHaveAttribute('open');
+    await expect(infoPage.mountsSection.getByRole('cell', { name: '/rdtest-data', exact: true })).toBeVisible();
   });
 
   test('switching to Logs tab and back preserves Info data', async() => {
@@ -544,9 +545,7 @@ test.describe.serial('Container Info Tab', () => {
     await infoPage.waitForData();
 
     // Summary table must still be populated after round-trip.
-    const id = await infoPage.getSummaryValue('info-row-id');
-
-    expect(id).toMatch(/^[a-f0-9]{12}$/);
+    expect(await infoPage.getSummaryValue('info-row-id')).toBe(infoContainerId.substring(0, 12));
   });
 });
 
@@ -554,6 +553,9 @@ test.describe.serial('Container Stats Tab', () => {
   let electronApp: ElectronApplication;
   let runningContainerId: string;
   let stoppedContainerId: string;
+  // The CPU, network and disk charts of an idle container show zeros, so keep all three busy.
+  const workload = 'gateway=$(ip route | awk \'/default/ { print $3 }\'); ' +
+    'while true; do ping -c 1 $gateway; dd if=/dev/zero of=/tmp/file bs=64k count=16 conv=fsync; sleep 0.1; done >/dev/null 2>&1';
 
   test.beforeAll(async({ colorScheme }, testInfo) => {
     [electronApp, page] = await startSlowerDesktop(testInfo, {
@@ -565,7 +567,7 @@ test.describe.serial('Container Stats Tab', () => {
     await navPage.progressBecomesReady();
 
     // Long-running container for the "running" tests.
-    const runOutput = await tool('docker', 'run', '--detach', 'alpine', 'sleep', 'infinity');
+    const runOutput = await tool('docker', 'run', '--detach', 'alpine', 'sh', '-c', workload);
 
     runningContainerId = runOutput.trim();
 
@@ -575,6 +577,8 @@ test.describe.serial('Container Stats Tab', () => {
     stoppedContainerId = stopOutput.trim();
     // Give it a moment to exit.
     await new Promise(resolve => setTimeout(resolve, 2_000));
+
+    await new ContainerStatsPage(page).recordChartText();
   });
 
   test.afterAll(async({ colorScheme }, testInfo) => {
@@ -624,14 +628,25 @@ test.describe.serial('Container Stats Tab', () => {
     expect(logsIdx).toBeGreaterThan(statsIdx);
   });
 
-  test('charts render on a running container', async() => {
+  test('charts show the activity of a running container', async() => {
     const statsPage = await navigateToStatsTab(runningContainerId);
+
     await statsPage.waitForCharts();
+    await statsPage.waitForChartValue(statsPage.cpuChart, 'CPU %');
+    await statsPage.waitForChartValue(statsPage.memoryChart, 'Used');
+    await statsPage.waitForChartValue(statsPage.memoryChart, 'Limit');
+    await statsPage.waitForChartValue(statsPage.networkChart, 'RX');
+    await statsPage.waitForChartValue(statsPage.networkChart, 'TX');
+    await statsPage.waitForChartValue(statsPage.ioChart, 'Write');
   });
 
-  test('process table shows at least one row', async() => {
+  test('process table shows the main process of the container', async() => {
     const statsPage = await navigateToStatsTab(runningContainerId);
-    await expect(statsPage.processTable.locator('tbody tr').first()).toBeVisible({ timeout: 15_000 });
+    const pid = await tool('docker', 'inspect', '--format', '{{.State.Pid}}', runningContainerId);
+    const row = statsPage.processTable.getByRole('row').filter({ hasText: workload });
+
+    await expect(row.getByRole('cell', { name: pid.trim(), exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(row.getByRole('cell').last()).toHaveText(`sh -c ${ workload }`);
   });
 
   test('refresh rate select has the correct options', async() => {
