@@ -3,9 +3,11 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { Readable } from 'stream';
 import util from 'util';
 
 import { expect, Page, TestInfo } from '@playwright/test';
+import * as plist from 'plist';
 
 import {
   createDefaultSettings,
@@ -15,12 +17,23 @@ import {
   teardown,
   reportAsset,
   startRancherDesktopOptions,
+  tool,
 } from './TestUtils';
 import { NavPage } from '../pages/nav-page';
 
 import { CURRENT_SETTINGS_VERSION } from '@pkg/config/settings';
 import * as childProcess from '@pkg/utils/childProcess';
 import paths from '@pkg/utils/paths';
+
+/**
+ * Create a valid profile that shows up in the settings as an allowed image pattern.
+ */
+function validProfile(pattern: string) {
+  return {
+    version:         10 as typeof CURRENT_SETTINGS_VERSION,
+    containerEngine: { allowedImages: { enabled: true, patterns: [pattern] } },
+  };
+}
 
 export async function clearSettings(): Promise<void> {
   const fullPath = path.join(paths.config, 'settings.json');
@@ -38,6 +51,59 @@ export async function clearUserProfile(): Promise<void> {
 
   for (const fullPath of profilePaths) {
     await fs.promises.rm(fullPath, { force: true });
+  }
+}
+
+/**
+ * Create a valid system profile, but only in CI.  Elsewhere, the system profile
+ * belongs to the machine's administrator.
+ */
+export async function createSystemProfile(): Promise<void> {
+  if (!process.env.CI) {
+    return;
+  }
+  const platform = os.platform() as 'win32' | 'darwin' | 'linux';
+  const profile = validProfile('system-profile');
+
+  if (platform === 'win32') {
+    const workdir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'rd-test-profiles'));
+
+    try {
+      const regFile = path.join(workdir, 'system.reg');
+
+      await fs.promises.writeFile(regFile, await tool('rdctl', 'create-profile', '--body', JSON.stringify(profile),
+        '--output=reg', '--hive=hklm', '--type=defaults'));
+      await childProcess.spawnFile('reg', ['import', regFile], { stdio: ['ignore', 'pipe', 'pipe'] });
+    } finally {
+      await fs.promises.rm(workdir, { recursive: true, force: true });
+    }
+
+    return;
+  }
+  const [defaultsPath] = getSystemProfilePaths(platform);
+  const contents = platform === 'darwin' ? plist.build(profile) : JSON.stringify(profile);
+
+  await childProcess.spawnFile('sudo', ['--non-interactive', 'mkdir', '-p', path.dirname(defaultsPath)], { stdio: 'inherit' });
+  await childProcess.spawnFile('sudo', ['--non-interactive', 'tee', defaultsPath],
+    { stdio: [Readable.from(contents), 'ignore', 'inherit'] });
+}
+
+/**
+ * Remove all system profiles, but only in CI.
+ */
+export async function clearSystemProfile(): Promise<void> {
+  if (!process.env.CI) {
+    return;
+  }
+  const platform = os.platform() as 'win32' | 'darwin' | 'linux';
+
+  if (platform === 'win32') {
+    return await verifyNoRegistrySubtree('HKLM');
+  }
+  for (const profilePath of getSystemProfilePaths(platform)) {
+    if (await fileExists(profilePath)) {
+      await childProcess.spawnFile('sudo', ['--non-interactive', 'rm', '-f', profilePath], { stdio: 'inherit' });
+    }
   }
 }
 
@@ -73,6 +139,13 @@ function getDeploymentPaths(platform: 'linux' | 'darwin', profileDir: string): s
   return baseNames.map(baseName => path.join(profileDir, baseName));
 }
 
+function getSystemProfilePaths(platform: 'linux' | 'darwin'): string[] {
+  return [
+    ...getDeploymentPaths(platform, paths.deploymentProfileSystem),
+    ...getDeploymentPaths(platform, paths.altDeploymentProfileSystem),
+  ];
+}
+
 async function hasSystemRegistrySubtree(): Promise<boolean> {
   for (const profileType of ['defaults', 'locked']) {
     for (const variant of ['Policies\\Rancher Desktop', 'Rancher Desktop\\Profile']) {
@@ -103,7 +176,7 @@ export async function verifySettings(): Promise<void> {
   const fullPath = path.join(paths.config, 'settings.json');
 
   if (!await fileExists(fullPath)) {
-    createDefaultSettings();
+    createDefaultSettings({ containerEngine: { allowedImages: { patterns: ['settings-file'] } } });
   }
 }
 
@@ -132,26 +205,17 @@ export async function verifyNoRegistrySubtree(hive: string): Promise<void> {
 
 export async function verifyUserProfile(): Promise<void> {
   await clearUserProfile();
-  await setUserProfile({ version: 10 as typeof CURRENT_SETTINGS_VERSION, containerEngine: { allowedImages: { enabled: true } } }, null);
+  await setUserProfile(validProfile('user-profile'), null);
 }
 
 export async function verifyNoSystemProfile(): Promise<string[]> {
   const platform = os.platform() as 'win32' | 'darwin' | 'linux';
 
   if (platform === 'win32') {
-    try {
-      await verifyNoRegistrySubtree('HKLM');
-
-      return [];
-    } catch (ex: any) {
-      return [ex.message];
-    }
+    return await hasSystemRegistrySubtree() ? [`Need to delete registry subtree "HKLM\\SOFTWARE\\Policies\\Rancher Desktop" and/or "HKLM\\SOFTWARE\\Rancher Desktop\\Profile"`] : [];
   }
   const existingProfiles = [];
-  const profilePaths = [
-    ...getDeploymentPaths(platform, paths.deploymentProfileSystem),
-    ...getDeploymentPaths(platform, paths.altDeploymentProfileSystem),
-  ];
+  const profilePaths = getSystemProfilePaths(platform);
 
   for (const profilePath of profilePaths) {
     if (await fileExists(profilePath)) {
@@ -169,10 +233,7 @@ export async function verifySystemProfile(): Promise<string[]> {
     return await verifySystemRegistrySubtree();
   }
 
-  const profilePaths = [
-    ...getDeploymentPaths(platform, paths.deploymentProfileSystem),
-    ...getDeploymentPaths(platform, paths.altDeploymentProfileSystem),
-  ];
+  const profilePaths = getSystemProfilePaths(platform);
 
   for (const profilePath of profilePaths) {
     if (await fileExists(profilePath)) {

@@ -22,7 +22,9 @@ import _ from 'lodash';
 
 import {
   clearSettings,
+  clearSystemProfile,
   clearUserProfile,
+  createSystemProfile,
   testForFirstRunWindow,
   testForNoFirstRunWindow,
   testWaitForLogfile,
@@ -38,6 +40,12 @@ import { PathManagementStrategy } from '@pkg/integrations/pathManager';
 import * as childProcess from '@pkg/utils/childProcess';
 import paths from '@pkg/utils/paths';
 import { RecursivePartial } from '@pkg/utils/typeUtils';
+
+async function readAllowedImagePatterns(): Promise<string[]> {
+  const contents = await fs.promises.readFile(path.join(paths.config, 'settings.json'), 'utf-8');
+
+  return JSON.parse(contents).containerEngine.allowedImages.patterns;
+}
 
 async function createInvalidDarwinUserProfile(contents: string) {
   const userProfilePath = path.join(paths.deploymentProfileUser, 'io.rancherdesktop.profile.defaults.plist');
@@ -93,38 +101,62 @@ test.describe.serial('starting up with profiles', () => {
   test.afterAll(async() => {
     await clearUserProfile();
     await clearSettings();
+    await clearSystemProfile();
   });
+  // First-run window and settings with every combination of profiles: https://app.qase.io/case/RD-167
   test.describe.serial('profile combinations', () => {
-    // First time we want to verify there *is* a first-run window.
-    // There should never be a first-run window after that.
-    let runFunc = testForFirstRunWindow;
     let i = 0;
-    let numSkipped = 0;
 
     for (const settingsFunc of [clearSettings, verifySettings]) {
       for (const userProfileFunc of [clearUserProfile, verifyUserProfile]) {
         for (const systemProfileFunc of [verifyNoSystemProfile, verifySystemProfile]) {
+          const logVariant = `${ i }`;
+          const isFirstRun = settingsFunc === clearSettings &&
+            userProfileFunc === clearUserProfile &&
+            systemProfileFunc === verifyNoSystemProfile;
+          let expectedPatterns: string[] = [];
+
+          // The app applies a defaults profile only if there is no settings file,
+          // and ignores the user profile if there is a system profile.
+          if (settingsFunc === verifySettings) {
+            expectedPatterns = ['settings-file'];
+          } else if (systemProfileFunc === verifySystemProfile) {
+            expectedPatterns = ['system-profile'];
+          } else if (userProfileFunc === verifyUserProfile) {
+            expectedPatterns = ['user-profile'];
+          }
+
           test(`Standard test ${ i }: ${ settingsFunc.name } / ${ userProfileFunc.name } / ${ systemProfileFunc.name }`, async({ colorScheme }, testInfo) => {
+            await clearSystemProfile();
+            if (systemProfileFunc === verifySystemProfile) {
+              await createSystemProfile();
+            }
             const skipReasons = await systemProfileFunc();
 
-            if (skipReasons.length > 0) {
-              console.log(`Skipping test (${ systemProfileFunc.name })`);
-              numSkipped += 1;
+            if (process.env.CI) {
+              expect(skipReasons).toEqual([]);
+            }
+            test.skip(skipReasons.length > 0, `Profile requirements for this test: ${ skipReasons.join(', ') }`);
+
+            // Every start writes settings.json, and verifySettings keeps an existing file,
+            // so remove the one from the previous test.
+            await clearSettings();
+            await settingsFunc();
+            await userProfileFunc();
+            if (isFirstRun) {
+              await testForFirstRunWindow(testInfo, { logVariant });
             } else {
-              await settingsFunc();
-              await userProfileFunc();
-              await runFunc(testInfo, { logVariant: `${ i }` });
-              runFunc = testForNoFirstRunWindow;
+              await testForNoFirstRunWindow(testInfo, { logVariant });
+            }
+            // Outside CI, a system profile is the machine's own, with unknown settings.
+            if (process.env.CI || systemProfileFunc === verifyNoSystemProfile) {
+              expect(await readAllowedImagePatterns()).toEqual(expectedPatterns);
             }
           });
           i++;
         }
       }
     }
-    test('check for correct number of tests', () => {
-      // Half the tests require a system profile, half require no system-profile, so we should always skip half of them.
-      expect(numSkipped).toEqual(4);
-    });
   });
 
   test.describe('problematic user profiles', () => {
@@ -133,6 +165,7 @@ test.describe.serial('starting up with profiles', () => {
     test.beforeEach(async() => {
       await clearSettings();
       await clearUserProfile();
+      await clearSystemProfile();
       skipReasons = await verifyNoSystemProfile();
     });
 
