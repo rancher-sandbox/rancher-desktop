@@ -50,7 +50,7 @@ export function updateFromCommandLine(cfg: Settings, lockedFields: LockedSetting
       if (processingExternalArguments) {
         continue;
       }
-      throw new Error(`Unexpected argument '${ arg }' in command-line [${ commandLineArgs.join(' ') }]`);
+      throw new Error(`Unexpected argument '${ arg }' on the command line`);
     }
     const equalPosition = arg.indexOf('=');
     const [fqFieldName, value] = equalPosition === -1 ? [arg.substring(2), ''] : [arg.substring(2, equalPosition), arg.substring(equalPosition + 1)];
@@ -75,10 +75,10 @@ export function updateFromCommandLine(cfg: Settings, lockedFields: LockedSetting
     if (currentValue === undefined) {
       // Ignore unrecognized command-line options until we get to one we recognize
       if (processingExternalArguments) {
-        console.warn(`Unrecognized command-line argument ${ arg }`);
+        console.warn(`Unrecognized command-line argument --${ fqFieldName }`);
         continue;
       }
-      throw new Error(`Can't evaluate command-line argument ${ arg } -- no such entry in current settings at ${ join(paths.config, 'settings.json') }`);
+      throw new Error(`Can't evaluate command-line argument --${ fqFieldName } -- no such entry in current settings at ${ join(paths.config, 'settings.json') }`);
     }
 
     processingExternalArguments = false;
@@ -88,7 +88,7 @@ export function updateFromCommandLine(cfg: Settings, lockedFields: LockedSetting
     // First ensure we aren't trying to overwrite a non-leaf, and then determine the value to assign.
     switch (currentValueType) {
     case 'object':
-      throw new Error(`Can't overwrite existing setting ${ arg } in current settings at ${ join(paths.config, 'settings.json') }`);
+      throw new Error(`Can't overwrite existing setting --${ fqFieldName } in current settings at ${ join(paths.config, 'settings.json') }`);
     case 'boolean':
       // --some-boolean-setting ==> --some-boolean-setting=true
       if (equalPosition === -1) {
@@ -98,7 +98,7 @@ export function updateFromCommandLine(cfg: Settings, lockedFields: LockedSetting
     default:
       if (equalPosition === -1) {
         if (i === lim - 1) {
-          throw new Error(`No value provided for option ${ arg } in command-line [${ commandLineArgs.join(' ') }]`);
+          throw new Error(`No value provided for option ${ arg } on the command line`);
         }
         i += 1;
         finalValue = commandLineArgs[i];
@@ -151,7 +151,7 @@ export function updateFromCommandLine(cfg: Settings, lockedFields: LockedSetting
     cfg = _.merge(cfg, newSettings);
     save(cfg);
   } else {
-    console.debug(`No need to update preferences based on command-line options ${ commandLineArgs.join(', ') }`);
+    console.debug('No need to update preferences based on command-line options');
   }
   turnFirstRunOff();
 

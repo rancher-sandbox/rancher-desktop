@@ -3,6 +3,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import util from 'util';
 
 import { jest } from '@jest/globals';
 import _ from 'lodash';
@@ -12,6 +13,7 @@ import * as settings from '../settings';
 import * as settingsImpl from '../settingsImpl';
 
 import { PathManagementStrategy } from '@pkg/integrations/pathManager';
+import Logging from '@pkg/utils/logging';
 import paths from '@pkg/utils/paths';
 import mockModules from '@pkg/utils/testUtils/mockModules';
 import { RecursivePartial } from '@pkg/utils/typeUtils';
@@ -43,6 +45,56 @@ const modules = mockModules({
 const { readDeploymentProfiles } = await import('@pkg/main/deploymentProfiles');
 
 describe('settings', () => {
+  describe('logging', () => {
+    const newSettings = { experimental: { virtualMachine: { proxy: { password: 'top-secret', username: 'jane' } } } };
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+      settingsImpl.clearSettings();
+    });
+
+    test('hides the proxy password', () => {
+      const message = settingsImpl.formatSettingsForLog(newSettings);
+
+      expect(message).toContain('jane');
+      expect(message).not.toContain('top-secret');
+    });
+
+    test.each(['top-secret', 'top-secret://more'])('hides a login in the proxy address with password %s', (password) => {
+      const proxy = { address: `http://jane:${ password }@proxy.example.com` };
+      const message = settingsImpl.formatSettingsForLog({ experimental: { virtualMachine: { proxy } } });
+
+      expect(message).toContain('proxy.example.com');
+      expect(message).not.toContain('top-secret');
+    });
+
+    test('saves an invalid settings file without logging its contents', () => {
+      const error = jest.spyOn(Logging.settings, 'error').mockImplementation(() => { });
+      const rename = jest.spyOn(fs, 'renameSync').mockImplementation(() => { });
+
+      jest.spyOn(fs, 'writeFileSync').mockImplementation(() => { });
+      jest.spyOn(fs, 'readFileSync').mockReturnValue('{"password": top-secret}');
+      settingsImpl.load({ defaults: {}, locked: {} });
+
+      const settingsPath = path.join(paths.config, 'settings.json');
+
+      expect(rename).toHaveBeenCalledWith(settingsPath, `${ settingsPath }.invalid`);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('existing settings'), expect.any(Error));
+      expect(util.inspect(error.mock.calls)).not.toContain('top-secret');
+    });
+
+    test('uses the default settings when it cannot rename an invalid settings file', () => {
+      jest.spyOn(Logging.settings, 'error').mockImplementation(() => { });
+      jest.spyOn(fs, 'writeFileSync').mockImplementation(() => { });
+      jest.spyOn(fs, 'readFileSync').mockReturnValue('invalid');
+      jest.spyOn(fs, 'renameSync').mockImplementation(() => {
+        throw new FakeFSError('file is in use', 'EBUSY');
+      });
+
+      expect(settingsImpl.load({ defaults: {}, locked: {} })).toHaveProperty('version', settings.CURRENT_SETTINGS_VERSION);
+    });
+  });
+
   describe('merge', () => {
     test('merges plain objects', () => {
       const input = {
