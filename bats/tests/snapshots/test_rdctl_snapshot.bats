@@ -12,5 +12,6 @@ load '../helpers/load'
     for arg in create restore delete; do
         run rdctl snapshot "$arg"
         assert_failure
+        assert_output --partial 'Error: accepts 1 arg(s), received 0'
     done
 }
