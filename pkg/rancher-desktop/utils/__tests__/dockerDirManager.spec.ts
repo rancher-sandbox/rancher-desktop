@@ -2,6 +2,7 @@ import fs from 'fs';
 import net from 'net';
 import os from 'os';
 import path from 'path';
+import util from 'util';
 
 import { jest } from '@jest/globals';
 
@@ -293,6 +294,28 @@ describe('DockerDirManager', () => {
       const newConfig = JSON.parse(await fs.promises.readFile(configPath, 'utf-8'));
 
       expect(newConfig).toHaveProperty('otherKey', 'otherValue');
+    });
+
+    it('should not log credentials from config.json', async() => {
+      const auths = { 'registry.example.com': { auth: 'c2VjcmV0' } };
+
+      await fs.promises.mkdir(path.dirname(configPath), { recursive: true });
+      await fs.promises.writeFile(configPath, JSON.stringify({ auths }));
+      await subj.ensureCredHelperConfigured();
+
+      const { log } = modules['@pkg/utils/logging'].background;
+
+      expect(JSON.stringify(log.mock.calls)).not.toContain('c2VjcmV0');
+      expect(log).toHaveBeenCalledWith(expect.stringContaining(configPath));
+    });
+
+    it('should not include credentials in the error for an invalid config.json', async() => {
+      await fs.promises.mkdir(path.dirname(configPath), { recursive: true });
+      await fs.promises.writeFile(configPath, '{"auth": c2VjcmV0}');
+      const error = await subj.ensureCredHelperConfigured().catch((ex: unknown) => ex);
+
+      expect(error).toHaveProperty('message', expect.stringContaining(configPath));
+      expect(util.inspect(error)).not.toContain('c2VjcmV0');
     });
   });
 

@@ -10,6 +10,7 @@ import mainEvents from '@pkg/main/mainEvents';
 import { spawnFile } from '@pkg/utils/childProcess';
 import clone from '@pkg/utils/clone';
 import Logging from '@pkg/utils/logging';
+import { parseJSONWithCredentials } from '@pkg/utils/parseJSON';
 import { jsonStringifyWithWhiteSpace } from '@pkg/utils/stringify';
 
 const console = Logging.background;
@@ -73,7 +74,7 @@ export class DockerDirManager {
     try {
       const rawConfig = await fs.promises.readFile(this.dockerConfigPath, { encoding: 'utf-8' });
 
-      return JSON.parse(rawConfig);
+      return parseJSONWithCredentials(rawConfig, this.dockerConfigPath);
     } catch (cause: any) {
       if (cause.code !== 'ENOENT') {
         throw new Error(`Failed to parse Docker config file '${ this.dockerConfigPath }'. Error: ${ cause.message }`, { cause });
@@ -93,7 +94,7 @@ export class DockerDirManager {
 
     await fs.promises.mkdir(this.dockerDirPath, { recursive: true });
     await fs.promises.writeFile(this.dockerConfigPath, rawConfig, { encoding: 'utf-8' });
-    console.log(`Wrote docker config: ${ JSON.stringify(config) }`);
+    console.log(`Wrote docker config to ${ this.dockerConfigPath }`);
   }
 
   /**
