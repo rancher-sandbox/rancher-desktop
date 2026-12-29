@@ -421,7 +421,7 @@ export class Tray {
     const kc = new KubeConfig();
 
     try {
-      kc.loadFromDefault();
+      kubeconfig.withoutKubeconfigText(() => kc.loadFromDefault());
     } catch (ex) {
       console.error('Failed to load kubeconfig, ignoring:', ex);
       // Keep going, with no context set.
