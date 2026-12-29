@@ -748,7 +748,7 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
       await this.writeFile(CREDENTIAL_FORWARDER_SETTINGS_PATH, fileContents, 0o644);
       await this.writeFile(DOCKER_CREDENTIAL_PATH, DOCKER_CREDENTIAL_SCRIPT, 0o755);
       try {
-        existingConfig = JSON.parse(await this.captureCommand('cat', ROOT_DOCKER_CONFIG_PATH));
+        existingConfig = JSON.parse(await this.captureCommand({ hideOutput: true }, 'cat', ROOT_DOCKER_CONFIG_PATH));
       } catch (err: any) {
         await this.execCommand('mkdir', '-p', ROOT_DOCKER_CONFIG_DIR);
         existingConfig = {};
@@ -899,7 +899,10 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
         encoding: options.encoding ?? 'utf16le',
         stdio:    ['ignore', stream, stream],
       });
-    } catch (ex) {
+    } catch (ex: any) {
+      if (options.hideOutput) {
+        delete ex.stdout;
+      }
       if (!options.expectFailure) {
         console.log(`WSL failed to execute wsl.exe ${ args.join(' ') }: ${ ex }`);
       }
@@ -971,6 +974,7 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
   protected async captureCommand(optionsOrArg: wslExecOptions | string, ...command: string[]): Promise<string> {
     let result: string;
     let debugArg: string;
+    let hideOutput: boolean | undefined;
 
     if (typeof optionsOrArg === 'string') {
       result = await this.execCommand({ capture: true }, optionsOrArg, ...command);
@@ -978,8 +982,9 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
     } else {
       result = await this.execCommand({ ...optionsOrArg, capture: true }, ...command);
       debugArg = JSON.stringify(optionsOrArg);
+      hideOutput = optionsOrArg.hideOutput;
     }
-    console.debug(`captureCommand:\ncommand: (${ debugArg } ${ command.map(s => `'${ s }'`).join(' ') })\noutput: <${ result }>`);
+    console.debug(`captureCommand:\ncommand: (${ debugArg } ${ command.map(s => `'${ s }'`).join(' ') })\noutput: <${ hideOutput ? 'hidden' : result }>`);
 
     return result;
   }

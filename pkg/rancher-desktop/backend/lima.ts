@@ -172,6 +172,7 @@ interface QEMUImageInfo {
  */
 interface SpawnOptions {
   expectFailure?: boolean,
+  hideOutput?:    boolean,
   stderr?:        boolean,
   env?:           NodeJS.ProcessEnv,
 }
@@ -894,12 +895,16 @@ export default class LimaBackend extends events.EventEmitter implements VMBacken
 
     try {
       const { stdout, stderr } = await childProcess.spawnFile(cmd, args, { env: options.env, stdio: ['ignore', 'pipe', 'pipe'] });
-      const formatBreak = stderr || stdout ? '\n' : '';
+      const output = `${ stderr }${ options.hideOutput ? '<hidden>' : stdout }`;
+      const formatBreak = output ? '\n' : '';
 
-      console.log(`> ${ cmd } ${ args.join(' ') }${ formatBreak }${ stderr }${ stdout }`);
+      console.log(`> ${ cmd } ${ args.join(' ') }${ formatBreak }${ output }`);
 
       return { stdout, stderr };
     } catch (ex: any) {
+      if (options.hideOutput) {
+        delete ex.stdout;
+      }
       if (!options?.expectFailure) {
         console.error(`> ${ cmd } ${ args.join(' ') }\n$`, ex);
         if (this.debug && 'stdout' in ex) {
@@ -955,7 +960,7 @@ export default class LimaBackend extends events.EventEmitter implements VMBacken
 
     try {
       // Print a slightly different message if execution fails.
-      const { stdout } = await this.limaWithCapture({ expectFailure: true }, 'shell', `--workdir=${ workDir }`, MACHINE_NAME, ...command);
+      const { stdout } = await this.limaWithCapture({ expectFailure: true, hideOutput: options.hideOutput }, 'shell', `--workdir=${ workDir }`, MACHINE_NAME, ...command);
 
       if (options.capture) {
         return stdout;
@@ -2175,7 +2180,7 @@ CREDFWD_URL='http://${ SLIRP.HOST_GATEWAY }:${ stateInfo.port }'
       await this.writeFile(CREDENTIAL_FORWARDER_SETTINGS_PATH, fileContents, 0o644);
       await this.writeFile(DOCKER_CREDENTIAL_PATH, DOCKER_CREDENTIAL_SCRIPT, 0o755);
       try {
-        existingConfig = JSON.parse(await this.execCommand({ capture: true, root: true }, 'cat', ROOT_DOCKER_CONFIG_PATH));
+        existingConfig = JSON.parse(await this.execCommand({ capture: true, root: true, hideOutput: true }, 'cat', ROOT_DOCKER_CONFIG_PATH));
       } catch (err: any) {
         await this.execCommand({ root: true }, 'mkdir', '-p', ROOT_DOCKER_CONFIG_DIR);
         existingConfig = {};

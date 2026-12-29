@@ -257,7 +257,7 @@ export default class WSLKubernetesBackend extends events.EventEmitter implements
         }
 
         await this.k3sHelper.updateKubeconfig(
-          async() => await this.vm.execCommand({ capture: true }, await this.vm.getWSLHelperPath(), 'k3s', 'kubeconfig'));
+          async() => await this.vm.execCommand({ capture: true, hideOutput: true }, await this.vm.getWSLHelperPath(), 'k3s', 'kubeconfig'));
       });
 
     await this.progressTracker.action(
