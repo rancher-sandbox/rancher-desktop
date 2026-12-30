@@ -10188,13 +10188,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^15.0.11":
-  version: 15.0.11
-  resolution: "glob@npm:15.0.11"
+"glob@npm:^15.0.12":
+  version: 15.0.12
+  resolution: "glob@npm:15.0.12"
   dependencies:
-    minimatch: "npm:^11.0.22"
+    minimatch: "npm:^11.0.23"
     path-scurry: "npm:^4.1.5"
-  checksum: 10c0/f6e61314721d702660c6049749323289fcb2b71921cf55cfd83ac9cf9c302d316d831b4092fe4008c6f0ba2629094435c209f7e24764fdbaabe507f6df8e397f
+  checksum: 10c0/9c837bd2b45f14b112db6a88d110e86d57411b11e9b3138545b78e4bdfb2022aa54039ad1a1883628aec501a3652a334aa3c5728ed15832bd44ad36902329877
   languageName: node
   linkType: hard
 
@@ -12670,7 +12670,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.22":
+"minimatch@npm:^11.0.23":
   version: 11.0.31
   resolution: "minimatch@npm:11.0.31"
   dependencies:
@@ -14730,7 +14730,7 @@ __metadata:
     express: "npm:5.3.0"
     floating-vue: "npm:5.4.0"
     fs-extra: "npm:11.4.1"
-    glob: "npm:^15.0.11"
+    glob: "npm:^15.0.12"
     globals: "npm:17.15.1"
     intl-messageformat: "npm:13.0.0"
     jest: "npm:30.5.2"
