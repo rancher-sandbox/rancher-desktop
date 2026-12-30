@@ -206,7 +206,10 @@ async function getUpdater(): Promise<AppUpdater | undefined> {
     updateState.downloaded = false;
     stagedVersion = undefined;
     setHasQueuedUpdate(false);
-    deleteStaleDownloads(updater);
+    // Windows Installer needs the MSI it installed from to repair the installation.
+    if (os.platform() !== 'win32') {
+      deleteStaleDownloads(updater);
+    }
     window.send('update-state', updateState);
   });
   updater.on('download-progress', (progress) => {

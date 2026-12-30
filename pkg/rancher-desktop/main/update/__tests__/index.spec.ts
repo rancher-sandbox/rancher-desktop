@@ -253,6 +253,7 @@ describe('setupUpdate state machine', () => {
   });
 
   it('deletes downloaded files only when no update is available', async() => {
+    const platform = jest.spyOn(os, 'platform').mockReturnValue('darwin');
     const rm = jest.spyOn(fs.promises, 'rm').mockResolvedValue();
 
     try {
@@ -277,6 +278,29 @@ describe('setupUpdate state machine', () => {
       expect(rm).toHaveBeenCalledWith(path.join(updaterCacheDir, 'update.zip'), { force: true });
     } finally {
       rm.mockRestore();
+      platform.mockRestore();
+    }
+  });
+
+  it('keeps the MSI on Windows, where repairing the installation needs it', async() => {
+    const platform = jest.spyOn(os, 'platform').mockReturnValue('win32');
+    const rm = jest.spyOn(fs.promises, 'rm').mockResolvedValue();
+
+    try {
+      // Let the cleanup from resetting the updater finish.
+      await flush();
+      updater.downloadHelper.clear.mockClear();
+      rm.mockClear();
+
+      updater.emit('checking-for-update');
+      updater.emit('update-not-available', makeInfo('v1.22.3'));
+      await flush();
+
+      expect(updater.downloadHelper.clear).not.toHaveBeenCalled();
+      expect(rm).not.toHaveBeenCalled();
+    } finally {
+      rm.mockRestore();
+      platform.mockRestore();
     }
   });
 
