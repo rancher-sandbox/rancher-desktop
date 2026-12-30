@@ -52,7 +52,7 @@ export type ArchiveDownloadOptions = DownloadOptions & {
   entryName?: string;
 };
 
-/** Network error codes worth retrying: DNS hiccups and dropped connections. */
+/** Network error codes that we retry: DNS hiccups, dropped connections, and failed HTTP/2 streams. */
 const RETRYABLE_CODES = new Set([
   'EAI_AGAIN',               // DNS lookup timed out
   'ECONNRESET',              // connection reset by peer mid-transfer
@@ -61,6 +61,7 @@ const RETRYABLE_CODES = new Set([
   'EPIPE',                   // broken pipe
   'UND_ERR_CONNECT_TIMEOUT', // undici connect timeout
   'UND_ERR_SOCKET',          // undici socket closed early
+  'ERR_HTTP2_STREAM_ERROR',  // HTTP/2 stream closed with an error
 ]);
 
 /**
@@ -80,11 +81,11 @@ function retryableNetworkError(ex: any): string | undefined {
 }
 
 /**
- * Fetches `url`, retrying transient network failures (a DNS hiccup or a dropped
- * connection such as ECONNRESET) with exponential backoff.  The default
- * schedule — 1s, 2s, 4s, 8s, 16s, then 30s — spans ~2 minutes before giving up,
- * after which a CI re-run covers a longer outage.  Non-transient errors
- * propagate immediately.
+ * Fetches `url`, retrying transient network failures (a DNS hiccup, a dropped
+ * connection such as ECONNRESET, or a refused HTTP/2 stream) with exponential
+ * backoff.  The default schedule (1s, 2s, 4s, 8s, 16s, then 30s) spans
+ * ~2 minutes before giving up.  A CI re-run covers a longer outage.
+ * Non-transient errors propagate immediately.
  */
 export async function fetchWithRetry(
   url: string,

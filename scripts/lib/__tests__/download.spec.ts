@@ -6,7 +6,7 @@ import { jest } from '@jest/globals';
 
 import { fetchWithRetry } from '../download';
 
-/** Builds the error `fetch` throws when the socket drops mid-request. */
+/** Builds a `fetch` error for a request that failed at the network level. */
 function fetchFailed(code: string): TypeError {
   return Object.assign(new TypeError('fetch failed'), {
     cause: Object.assign(new Error(`read ${ code }`), { code }),
@@ -25,10 +25,13 @@ describe('fetchWithRetry', () => {
     jest.restoreAllMocks();
   });
 
-  it('retries a transient ECONNRESET and returns the eventual response', async() => {
+  it.each([
+    'ECONNRESET',
+    'ERR_HTTP2_STREAM_ERROR',
+  ])('retries a transient %s and returns the eventual response', async(code) => {
     const response = { ok: true } as Response;
 
-    fetchSpy.mockRejectedValueOnce(fetchFailed('ECONNRESET')).mockResolvedValueOnce(response);
+    fetchSpy.mockRejectedValueOnce(fetchFailed(code)).mockResolvedValueOnce(response);
 
     await expect(fetchWithRetry('https://example.test/x', { baseDelayMs: 0 })).resolves.toBe(response);
     expect(fetchSpy).toHaveBeenCalledTimes(2);
