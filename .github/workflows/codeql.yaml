@@ -57,6 +57,12 @@ jobs:
         go-version-file: go.work
         cache: false
 
+    # The check after the analysis ignores errors from before this time.
+    - name: Record the start time of the scan
+      if: matrix.language == 'go'
+      shell: bash
+      run: echo "SCAN_START=$(date -u +%Y-%m-%dT%H:%M:%S)" >> "$GITHUB_ENV"
+
     # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL
       uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
@@ -87,6 +93,28 @@ jobs:
         exit 1
 
     - name: Perform CodeQL Analysis
+      id: analyze
       uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         category: "/language:${{matrix.language}}"
+
+    # The analyze step passes even when CodeQL can't load our Go modules, so look
+    # for its error messages in the results. The scan of a pull request reuses data
+    # from the latest scan of the default branch, including its error messages, so
+    # skip the messages that are older than this scan.
+    - name: Check that CodeQL loaded the Go modules
+      if: matrix.language == 'go'
+      shell: bash
+      env:
+        SARIF: ${{ steps.analyze.outputs.sarif-output }}/go.sarif
+      run: |
+        failures=$(jq --raw-output '
+          .runs[].invocations[].toolExecutionNotifications[]
+          | select(.descriptor.id == "go/autobuilder/extraction-failed-for-project")
+          | select(.timeUtc > env.SCAN_START)
+          | .message.text' "$SARIF")
+        if [[ -n $failures ]]; then
+          echo "$failures"
+          echo "::error::CodeQL could not load the Go modules. See the log of the \"Perform CodeQL Analysis\" step for the reason."
+          exit 1
+        fi
