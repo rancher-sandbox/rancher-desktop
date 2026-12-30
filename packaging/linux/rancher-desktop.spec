@@ -26,6 +26,10 @@ Group:      Development/Tools/Other
 Source0:    %{name}.zip
 URL:        https://github.com/rancher-sandbox/rancher-desktop#readme
 
+# Because we have pre-built binaries, build ID isn't very useful here.
+%global _build_id_links none
+%global _enable_debug_packages 0
+
 %if "%{_vendor}" == "debbuild"
 # Needed to set Maintainer in output debs
 Packager:       SUSE <containers@suse.com>
