@@ -13924,13 +13924,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"plist@npm:6.0.1":
-  version: 6.0.1
-  resolution: "plist@npm:6.0.1"
+"plist@npm:6.0.2":
+  version: 6.0.2
+  resolution: "plist@npm:6.0.2"
   dependencies:
     "@xmldom/xmldom": "npm:^0.9.10"
     xmlbuilder: "npm:^15.1.1"
-  checksum: 10c0/72fd8aaac7c6ac7af08e6e88e2baf838143c5978a4194fa66a32a9b9dac616aba73d8f0aaae9839af3e46751882ac8f22bbcfdbbb94de4c04ca1982d8b249898
+  checksum: 10c0/30c28d8e559ac778f83d39f98076790c55bef43a9fd19ab8c97d9d3389ef7d4b76884036be223101d9b963cbde2f4674bf1d82425226d75c384fef313baa5744
   languageName: node
   linkType: hard
 
@@ -14749,7 +14749,7 @@ __metadata:
     node-gyp-build: "npm:4.8.4"
     node-loader: "npm:^2.1.0"
     octokit: "npm:5.0.7"
-    plist: "npm:6.0.1"
+    plist: "npm:6.0.2"
     posix-node: "npm:0.12.0"
     proxy-agent: "npm:^8.0.3"
     ps-tree: "npm:1.2.0"
