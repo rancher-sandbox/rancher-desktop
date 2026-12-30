@@ -133,6 +133,27 @@ export function openPreferences() {
   app.dock?.show();
 }
 
+export async function confirmKubernetesReset(): Promise<boolean> {
+  const parent = getWindow('preferences');
+
+  if (!parent) {
+    return false;
+  }
+
+  const cancelId = 1;
+  const { response } = await dialog.showMessageBox(parent, {
+    type:      'warning',
+    title:     t('preferences.resetDialog.title'),
+    message:   t('preferences.resetDialog.message'),
+    detail:    t('preferences.resetDialog.detail'),
+    buttons:   [t('preferences.resetDialog.apply'), t('generic.cancel')],
+    defaultId: cancelId,
+    cancelId,
+  });
+
+  return response === 0;
+}
+
 export function preferencesSetDirtyFlag(dirtyFlag: boolean) {
   isDirty = dirtyFlag;
 }
