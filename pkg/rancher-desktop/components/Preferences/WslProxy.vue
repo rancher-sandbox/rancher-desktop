@@ -122,7 +122,7 @@ export default defineComponent({
             :actions-position="'left'"
             :items="preferences.experimental.virtualMachine.proxy.noproxy"
             :error-messages="noproxyErrorMessages"
-            bulk-addition-delimiter=","
+            :bulk-addition-delimiter="/,/"
             @change="Array.isArray($event) && onChange('experimental.virtualMachine.proxy.noproxy', $event)"
             @type:item="onType($event)"
             @errors="onDuplicate($event.duplicate)"
