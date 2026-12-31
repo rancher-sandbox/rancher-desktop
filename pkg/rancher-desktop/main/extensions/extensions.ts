@@ -528,7 +528,7 @@ export class ExtensionImpl implements Extension {
     }
 
     try {
-      const [scriptPath, ...scriptArgs] = this.getScriptArgs(await this.metadata, 'x-rd-uninstall') ?? [];
+      const [scriptPath, ...scriptArgs] = this.getScriptArgs(await this.getInstalledMetadata(), 'x-rd-uninstall') ?? [];
 
       if (scriptPath) {
         console.log(`Running ${ this.id } pre-uninstall script: ${ scriptPath } ${ scriptArgs.join(' ') }...`);
@@ -566,7 +566,7 @@ export class ExtensionImpl implements Extension {
   }
 
   protected async uninstallContainers() {
-    const metadata = await this.metadata;
+    const metadata = await this.getInstalledMetadata();
 
     if (!isVMTypeImage(metadata.vm) && !isVMTypeComposefile(metadata.vm)) {
       console.debug(`Extension ${ this.id } does not have containers to stop.`);
@@ -581,6 +581,23 @@ export class ExtensionImpl implements Extension {
       namespace:  this.extensionNamespace,
       env:        { DESKTOP_PLUGIN_IMAGE: this.image },
     });
+  }
+
+  /**
+   * Return the metadata stored on disk by install(), or the metadata in the
+   * image if the file can't be read.
+   */
+  protected async getInstalledMetadata(): Promise<ExtensionMetadata> {
+    // Prefer the file, because after a switch from moby to containerd, the image
+    // is only in moby.  To read a file from it, nerdctl would have to download
+    // the image again.
+    try {
+      return JSON.parse(await fs.promises.readFile(path.join(this.dir, 'metadata.json'), 'utf-8'));
+    } catch (ex) {
+      console.debug(`Could not read the stored metadata of ${ this.id } (${ ex }), reading it from the image.`);
+
+      return await this.metadata;
+    }
   }
 
   protected async getInstalledVersion(): Promise<string | undefined> {
