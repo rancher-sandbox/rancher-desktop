@@ -47,6 +47,8 @@ export default defineComponent({
     },
   },
 
+  emits: ['click'],
+
   data() {
     return { image: '' };
   },
