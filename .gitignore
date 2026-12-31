@@ -2,8 +2,8 @@
 /bats/bats.tar.gz
 /bats/bin/
 /bats/logs/
-/bats/qase/test-vpn/test-vpn
-/bats/qase/test-vpn/wintun.dll
+/bats/tests/networking/test-vpn/test-vpn
+/bats/tests/networking/test-vpn/wintun.dll
 /coverage/
 /dist/
 /e2e/reports/

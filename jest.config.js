@@ -35,7 +35,6 @@ export default {
     '<rootDir>/pkg/rancher-desktop/dist',
     '<rootDir>/.git',
     '<rootDir>/e2e',
-    '<rootDir>/qase',
     '<rootDir>/screenshots',
   ],
   moduleNameMapper: {

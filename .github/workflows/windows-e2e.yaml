@@ -25,7 +25,7 @@ jobs:
       - uses: $/.github/actions/setup-environment
       - uses: $/.github/actions/yarn-install
       - name: Run e2e Tests
-        run: yarn test:e2e
+        run: yarn test:e2e '--grep-invert=@scheduled'
         env:
           RD_DEBUG_ENABLED: '1'
       - name: Upload failure reports

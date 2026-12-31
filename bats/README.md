@@ -165,7 +165,7 @@ After finishing to develop a BATS test suite, you can locally verify the syntax 
      a PR. You can automatically apply formatting changes suggested by `shfmt`
      by running the following command:
      ```sh
-     shfmt -w ./bats/tests/containers/factory-reset.bats
+     shfmt -w ./bats/tests/reset/factory-reset.bats
      ```
 
 ## Running BATS in CI

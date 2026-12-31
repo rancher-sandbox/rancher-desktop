@@ -33,11 +33,15 @@ jobs:
           EOF
       - name: Enable kvm access
         run: sudo chmod a+rwx /dev/kvm
+      - name: Install xdotool
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes xdotool
       - name: Run e2e Tests
         continue-on-error: false
         run: >-
           xvfb-run --auto-servernum --server-args='-screen 0 1280x960x24'
-          yarn test:e2e
+          yarn test:e2e --grep-invert=@scheduled
         env:
           RD_DEBUG_ENABLED: '1'
           CI: true

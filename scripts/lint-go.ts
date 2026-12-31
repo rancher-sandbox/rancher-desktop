@@ -33,7 +33,7 @@ async function getModules(): Promise<string[]> {
  * its modules require. If a test program were in the workspace, updating its
  * dependencies could also change the programs that we ship.
  */
-const standaloneModules = ['bats/qase/test-vpn'];
+const standaloneModules = ['bats/tests/networking/test-vpn'];
 
 /**
  * Modules whose version depends on a different module.  The top level key is

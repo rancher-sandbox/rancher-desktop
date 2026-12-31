@@ -12,7 +12,7 @@ on:
         description: Override branch (e.g. main, or PR#)
         type: string
       tests:
-        description: 'Tests (relative to the tests/ directory, e.g. "containers" or "../qase/upgrade")'
+        description: 'Tests (relative to the tests/ directory, e.g. "containers" or "k8s/traefik")'
         default: '*'
         type: string
       platforms:
@@ -41,8 +41,8 @@ on:
         type: boolean
       # The tests ship inside the package build's bats.tar.gz, so iterating on
       # a test normally needs a full package rebuild.  'checkout' replaces
-      # only tests/ and qase/; bats-core, its helper libraries, and the bundled
-      # jq still come from the package.
+      # only tests/; bats-core, its helper libraries, and the bundled jq still
+      # come from the package.
       tests-from:
         description: Take the tests from the package build or from this checkout
         default: 'package'
@@ -100,7 +100,6 @@ jobs:
         sparse-checkout: |
           /.gitattributes
           /bats/tests/
-          /bats/qase/
         path: checkout
 
     - id: repo
@@ -128,8 +127,8 @@ jobs:
       if: inputs.tests-from == 'checkout'
       shell: bash
       run: |
-        rm -rf bats/tests bats/qase
-        mv checkout/bats/* bats/
+        rm -rf bats/tests
+        mv checkout/bats/tests bats/tests
 
     - name: Calculate tests
       id: calculate
@@ -148,6 +147,9 @@ jobs:
       tests: ${{ steps.calculate.outputs.tests }}
 
   bats:
+    # summarize.mjs uses these values to find the job.  The default name would
+    # also include the long list of files.
+    name: bats (${{ matrix.name }}, ${{ matrix.host }}, ${{ matrix.engine }}, ${{ matrix.k3sVersion }}, ${{ matrix.k3sAltVersion }})
     needs: get-tests
     strategy:
       fail-fast: false
@@ -185,7 +187,6 @@ jobs:
         sparse-checkout: |
           /.gitattributes
           /bats/tests/
-          /bats/qase/
         path: checkout
 
     - name: Install latest CI build
@@ -225,8 +226,8 @@ jobs:
       if: inputs.tests-from == 'checkout'
       shell: bash
       run: |
-        rm -rf bats/tests bats/qase
-        mv checkout/bats/* bats/
+        rm -rf bats/tests
+        mv checkout/bats/tests bats/tests
 
     - name: "Linux: Identify the user that runs the tests"
       if: runner.os == 'Linux'
@@ -246,7 +247,7 @@ jobs:
 
     - name: "Linux: Install p11tool for the VPN test"
       # Rancher Desktop uses p11tool to read the host's trust store.
-      if: runner.os == 'Linux' && contains(matrix.name, 'qase/vpn')
+      if: runner.os == 'Linux' && matrix.vpn
       run: >-
         sudo DEBIAN_FRONTEND=noninteractive
         apt-get install --yes gnutls-bin
@@ -348,21 +349,21 @@ jobs:
         "@
 
     - name: Set up Go for the VPN test
-      if: contains(matrix.name, 'qase/vpn')
+      if: matrix.vpn
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
-        go-version-file: bats/qase/test-vpn/go.mod
-        cache-dependency-path: bats/qase/test-vpn/go.sum
+        go-version-file: bats/tests/networking/test-vpn/go.mod
+        cache-dependency-path: bats/tests/networking/test-vpn/go.sum
 
     - name: Build test-vpn
-      if: contains(matrix.name, 'qase/vpn')
+      if: matrix.vpn
       shell: bash
-      run: go build -C bats/qase/test-vpn .
+      run: go build -C bats/tests/networking/test-vpn .
       env:
         GOWORK: 'off'
 
     - name: "Windows: Download wintun.dll for the VPN test"
-      if: runner.os == 'Windows' && contains(matrix.name, 'qase/vpn')
+      if: runner.os == 'Windows' && matrix.vpn
       shell: pwsh
       run: |
         $zip = Join-Path $env:RUNNER_TEMP 'wintun.zip'
@@ -372,7 +373,7 @@ jobs:
           throw "wintun.zip has the wrong SHA-256 hash $hash"
         }
         Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP
-        Copy-Item (Join-Path $env:RUNNER_TEMP 'wintun/bin/amd64/wintun.dll') bats/qase/test-vpn/
+        Copy-Item (Join-Path $env:RUNNER_TEMP 'wintun/bin/amd64/wintun.dll') bats/tests/networking/test-vpn/
 
     - name: Set log directory
       shell: bash
@@ -402,16 +403,12 @@ jobs:
         output-dir: diag
       continue-on-error: true
 
-    - name: Normalize test name
-      id: normalize
+    - name: Add tests/ to each file
+      id: files
       shell: bash
-      run: |
-        t="${{ matrix.name }}"
-        if [[ ! -r "tests/$t" ]] && [[ -r "tests/${t}.bats" ]]; then
-          t="${t}.bats"
-        fi
-        echo "test=$t" >> "$GITHUB_OUTPUT"
-      working-directory: bats
+      run: echo "files=tests/${FILES// / tests/}" >> "$GITHUB_OUTPUT"
+      env:
+        FILES: ${{ matrix.files }}
 
     - name: "macOS: Set startup command"
       if: runner.os == 'macOS'
@@ -437,6 +434,7 @@ jobs:
       # shell parse the command, instead of doing it via expansion which is then
       # parsed differently (--server-args isn't kept as one word).  Also, we
       # need to use the env.* form because PowerShell uses ${ENV:VAR} instead.
+      # Don't quote the list of files, so that each file is its own argument.
       run: >-
         ${{ env.BATS_COMMAND }}
         ./bats-core/bin/bats
@@ -445,7 +443,7 @@ jobs:
         --filter-tags '!ci-skip'
         --formatter cat
         --report-formatter tap
-        'tests/${{ steps.normalize.outputs.test }}'
+        ${{ steps.files.outputs.files }}
       env:
         BATS_COMMAND:              ${{ env.BATS_COMMAND }}
         GITHUB_TOKEN:              ${{ github.token }}
