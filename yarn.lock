@@ -10188,13 +10188,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^15.0.14":
-  version: 15.0.14
-  resolution: "glob@npm:15.0.14"
+"glob@npm:^15.0.15":
+  version: 15.0.15
+  resolution: "glob@npm:15.0.15"
   dependencies:
-    minimatch: "npm:^11.0.26"
-    path-scurry: "npm:^4.1.5"
-  checksum: 10c0/e13db6b4cd736b4cdff7357fc4374a000723c172df8478e05e6916993dccf07899c308fe5bff03e4a35e0e3f100cf1791301c26dddde194973ab5481dcbb8bbf
+    minimatch: "npm:^11.0.27"
+    path-scurry: "npm:^4.1.6"
+  checksum: 10c0/bd0bb6547cc42d27ea3f111ca45b9016dfb1abe4e2eed4962cea334056389e97acdf02d62970d5d63fa1346df9df0bb7451f3b640e4ee0251488ed7e6f4d50ec
   languageName: node
   linkType: hard
 
@@ -12670,7 +12670,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.26":
+"minimatch@npm:^11.0.27":
   version: 11.0.31
   resolution: "minimatch@npm:11.0.31"
   dependencies:
@@ -13755,7 +13755,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"path-scurry@npm:^4.1.5":
+"path-scurry@npm:^4.1.6":
   version: 4.1.8
   resolution: "path-scurry@npm:4.1.8"
   checksum: 10c0/58e32b961de73e458a6800828a868f3378c39908e2c697e92c5580b9d55c44b62946e838ba10e48b0aeab2f413ca43cadd5a4f70c7ac9489dc8bf2b7e72a9493
@@ -14730,7 +14730,7 @@ __metadata:
     express: "npm:5.3.0"
     floating-vue: "npm:5.4.0"
     fs-extra: "npm:11.4.1"
-    glob: "npm:^15.0.14"
+    glob: "npm:^15.0.15"
     globals: "npm:17.15.1"
     intl-messageformat: "npm:13.0.0"
     jest: "npm:30.5.2"
