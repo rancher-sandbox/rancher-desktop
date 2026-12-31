@@ -47,7 +47,12 @@ Linux)
     export MSYS2_ARG_CONV_EXCL='*'
     app_home="$(win32_path "${LOCALAPPDATA:-}")/rancher-desktop"
     log_dir="$app_home/logs"
-    resources="$(win32_path "${PROGRAMFILES:-}")/Rancher Desktop/resources/resources"
+    if [[ ${RD_LOCATION:-} == user ]]; then
+        install_root="$(win32_path "${LOCALAPPDATA:-}")/Programs"
+    else
+        install_root=$(win32_path "${PROGRAMFILES:-}")
+    fi
+    resources="$install_root/Rancher Desktop/resources/resources"
     ;;
 esac
 

@@ -441,7 +441,9 @@ take_screenshot() {
     fi
 }
 
-skip_unless_host_ip() {
+# Set HOST_IP to the address of the host's WSL adapter, or to an empty string if
+# there is none.
+find_host_ip() {
     if using_windows_exe; then
         # Make sure the exit code is 0 even when netsh.exe or grep fails, in case errexit is in effect
         HOST_IP=$(netsh.exe interface ip show addresses 'vEthernet (WSL)' | grep -Po 'IP Address:\s+\K[\d.]+' || :)
@@ -453,6 +455,10 @@ skip_unless_host_ip() {
         # TODO determine if the Lima VM has its own IP address
         HOST_IP=""
     fi
+}
+
+skip_unless_host_ip() {
+    find_host_ip
     if [[ -z $HOST_IP ]]; then
         skip "Test requires a routable host ip address"
     fi

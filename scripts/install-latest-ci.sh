@@ -201,14 +201,19 @@ install_application() {
             unzip -o "$zip_abspath" -d "$dest/$app" >/dev/null
             ;;
         installer)
-            local allusers=1
+            local scope=ALLUSERS=1
             local installer
             installer=$(cygpath --windows "$zip_abspath")
             case "$RD_LOCATION" in
                 system)
                     ;;
                 user)
-                    allusers=0;;
+                    # The MSI sets ALLUSERS=2 by default, and then
+                    # MSIINSTALLPERUSER selects the scope.  The MSI also checks
+                    # only MSIINSTALLPERUSER when it decides where to set the
+                    # PATH, and whether to add the AdminInstall key and the
+                    # firewall rules.
+                    scope=MSIINSTALLPERUSER=1;;
                 *)
                     printf "Installing to %s is not supported on Windows.\n" \
                         "$RD_LOCATION" >&2
@@ -216,7 +221,7 @@ install_application() {
             esac
             MSYS2_ARG_CONV_EXCL='*' msiexec.exe \
                 /i "$installer" /passive /norestart \
-                ALLUSERS=$allusers WSLINSTALLED=1
+                "$scope" WSLINSTALLED=1
             # msiexec returns immediately and runs in the background; wait for that
             # process to exit before continuing.
             local deadline completed

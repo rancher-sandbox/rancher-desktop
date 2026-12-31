@@ -28,6 +28,14 @@ async function getModules(): Promise<string[]> {
 }
 
 /**
+ * Modules that are not in `go.work`. We build the programs that we ship in that
+ * workspace, and it uses a single version of each dependency, the highest that
+ * its modules require. If a test program were in the workspace, updating its
+ * dependencies could also change the programs that we ship.
+ */
+const standaloneModules = ['bats/qase/test-vpn'];
+
+/**
  * Modules whose version depends on a different module.  The top level key is
  * the directory containing `go.mod`, relative to the top of the source tree;
  * for example, `src/go/wsl-helper`.  The second level is the go module to
@@ -159,7 +167,7 @@ async function syncModules(fix: boolean): Promise<boolean> {
 }
 
 // Run golangci-lint with the given arguments for the given OS, and return
-// whether the command succeeded.
+// whether it succeeded for all modules.
 async function runGoLangCILint(platform: SupportedPlatform, ...args: string[]): Promise<boolean> {
   const depVersionsPath = path.join('pkg', 'rancher-desktop', 'assets', 'dependencies.yaml');
   const dependencyVersions = await readDependencyVersions(depVersionsPath);
@@ -177,17 +185,27 @@ async function runGoLangCILint(platform: SupportedPlatform, ...args: string[]): 
   }
   commandLine.push(
     `github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v${ dependencyVersions['golangci-lint'] }`,
-    ...args,
-    ...(await getModules()).map(m => `${ m }/...`));
+    ...args);
 
-  try {
-    console.log(commandLine.join(' '));
-    await spawnFile(commandLine[0], commandLine.slice(1), { stdio: 'inherit' });
+  const workspaceModules = (await getModules()).filter(m => !standaloneModules.includes(m));
+  const runs = [
+    { cwd: '.', env: process.env, targets: workspaceModules.map(m => `${ m }/...`) },
+    ...standaloneModules.map(cwd => ({ cwd, env: { ...process.env, GOWORK: 'off' }, targets: ['./...'] })),
+  ];
 
-    return true;
-  } catch (ex) {
-    return false;
+  for (const { cwd, env, targets } of runs) {
+    const command = [...commandLine, ...targets];
+    const prefix = cwd === '.' ? '' : `cd ${ cwd } && GOWORK=off `;
+
+    try {
+      console.log(prefix + command.join(' '));
+      await spawnFile(command[0], command.slice(1), { stdio: 'inherit', cwd, env });
+    } catch (ex) {
+      return false;
+    }
   }
+
+  return true;
 }
 
 function getGoLangCISupportedPlatforms(): SupportedPlatform[] {

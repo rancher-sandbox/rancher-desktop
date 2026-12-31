@@ -68,6 +68,7 @@ updates:
   - "/src/go/*"
   - "/src/go/**/*"
   - "/scripts"
+  - "/bats/qase/test-vpn"
   schedule:
     interval: "daily"
   cooldown:

@@ -12,7 +12,7 @@ on:
         description: Override branch (e.g. main, or PR#)
         type: string
       tests:
-        description: 'Tests (in the tests/ directory, e.g. "containers")'
+        description: 'Tests (relative to the tests/ directory, e.g. "containers" or "../qase/upgrade")'
         default: '*'
         type: string
       platforms:
@@ -41,13 +41,18 @@ on:
         type: boolean
       # The tests ship inside the package build's bats.tar.gz, so iterating on
       # a test normally needs a full package rebuild.  'checkout' replaces
-      # only tests/; bats-core, its helper libraries, and the bundled jq still
-      # come from the package.
+      # only tests/ and qase/; bats-core, its helper libraries, and the bundled
+      # jq still come from the package.
       tests-from:
         description: Take the tests from the package build or from this checkout
         default: 'package'
         type: choice
         options: [ 'package', 'checkout' ]
+      windows-location:
+        description: Install for all users (system) or the current user (Windows only)
+        default: 'system'
+        type: choice
+        options: [ 'system', 'user' ]
       ramdisk:
         description: Put the VM on a ramdisk (macOS only)
         default: 'false'
@@ -95,6 +100,7 @@ jobs:
         sparse-checkout: |
           /.gitattributes
           /bats/tests/
+          /bats/qase/
         path: checkout
 
     - id: repo
@@ -122,8 +128,8 @@ jobs:
       if: inputs.tests-from == 'checkout'
       shell: bash
       run: |
-        rm -rf bats/tests
-        mv checkout/bats/tests bats/tests
+        rm -rf bats/tests bats/qase
+        mv checkout/bats/* bats/
 
     - name: Calculate tests
       id: calculate
@@ -154,6 +160,9 @@ jobs:
     # collect-logs.sh searches the last 150 minutes of the macOS log, so
     # change both together.
     timeout-minutes: 150
+    env:
+      # The install script, the tests and collect-logs.sh all read this.
+      RD_LOCATION: ${{ matrix.host == 'windows-latest' && inputs.windows-location || 'system' }}
     steps:
     - name: Fetch install script
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -176,6 +185,7 @@ jobs:
         sparse-checkout: |
           /.gitattributes
           /bats/tests/
+          /bats/qase/
         path: checkout
 
     - name: Install latest CI build
@@ -196,10 +206,10 @@ jobs:
         BATS_DIR:     ${{ github.workspace }}/bats
         INSTALL_MODE: installer
         ZIP_NAME:     ${{ github.workspace }}/version.txt
-        RD_LOCATION:  system
 
     - name: "Windows: Open host-switch on the public profile"
-      if: runner.os == 'Windows'
+      # Without an all-users install, host-switch.exe listens only on 127.0.0.1.
+      if: runner.os == 'Windows' && env.RD_LOCATION == 'system'
       shell: pwsh
       # A hosted runner's WSL adapter has no connection profile, so traffic
       # from the distro arrives on the public profile.  But the MSI opens
@@ -215,8 +225,8 @@ jobs:
       if: inputs.tests-from == 'checkout'
       shell: bash
       run: |
-        rm -rf bats/tests
-        mv checkout/bats/tests bats/tests
+        rm -rf bats/tests bats/qase
+        mv checkout/bats/* bats/
 
     - name: "Linux: Identify the user that runs the tests"
       if: runner.os == 'Linux'
@@ -234,39 +244,23 @@ jobs:
         sudo DEBIAN_FRONTEND=noninteractive
         apt-get install coreutils
 
+    - name: "Linux: Install p11tool for the VPN test"
+      # Rancher Desktop uses p11tool to read the host's trust store.
+      if: runner.os == 'Linux' && contains(matrix.name, 'qase/vpn')
+      run: >-
+        sudo DEBIAN_FRONTEND=noninteractive
+        apt-get install --yes gnutls-bin
+
     - name: "macOS: Install prerequisites"
       if: runner.os == 'macOS'
-      shell: bash
       # A stalled brew install would otherwise hold the job until the job's
       # own timeout.
       timeout-minutes: 10
-      run: |
-        # Homebrew no longer publishes bottles for Intel Macs. By default,
-        # brew reads formulae from its JSON API, which serves the latest
-        # formulae, so on macos-15-intel it compiles these tools from
-        # source. HOMEBREW_NO_INSTALL_FROM_API makes brew read the local
-        # homebrew-core tap instead. Runner images ship that tap, but at a
-        # commit that changes from one image to the next. So replace it
-        # with 4851c1f (2026-08-27), which still has Intel bottles for all
-        # of these tools and their dependencies. Pin brew to release 7.0.19
-        # too, because a later release may stop loading formulae this old.
-        # HOMEBREW_NO_AUTO_UPDATE keeps brew from updating either pin.
-        export HOMEBREW_NO_INSTALL_FROM_API=1 HOMEBREW_NO_AUTO_UPDATE=1
-        brew_repo=$(brew --repository)
-        git -C "$brew_repo" fetch --quiet https://github.com/Homebrew/brew refs/tags/7.0.19:refs/tags/7.0.19
-        git -C "$brew_repo" checkout --quiet b8443ca5951c6e793802490f83ebfab3c45aa338 # 7.0.19
-        core_tap=$brew_repo/Library/Taps/homebrew/homebrew-core
-        rm -rf "$core_tap"
-        mkdir -p "$core_tap"
-        git -C "$core_tap" init --quiet
-        git -C "$core_tap" remote add origin https://github.com/Homebrew/homebrew-core
-        git -C "$core_tap" fetch --quiet --depth=1 origin 4851c1f19466880a685aafb3241e4b20328a0c72
-        git -C "$core_tap" checkout --quiet -B master FETCH_HEAD
-        brew --version
-
-        # patch-guest-iso.sh in the next step needs xorriso. Install it here,
-        # so it comes from the pinned tap too.
-        brew install --force bash coreutils xorriso
+      uses: $/.github/actions/brew-install
+      with:
+        # patch-guest-iso.sh in the next step needs xorriso, and some tests need
+        # zstd.
+        formulae: bash coreutils xorriso zstd
 
     - name: "macOS: Give the guest the host's TSC frequency"
       if: runner.os == 'macOS'
@@ -322,7 +316,7 @@ jobs:
         $ErrorActionPreference = 'Continue'
         $PSNativeCommandUseErrorActionPreference = $false
         foreach ($attempt in 1..3) {
-            wsl.exe --distribution openSUSE --user root --exec zypper --non-interactive install curl netcat-openbsd openssl util-linux
+            wsl.exe --distribution openSUSE --user root --exec zypper --non-interactive install curl netcat-openbsd openssl util-linux zstd
             if ($LASTEXITCODE -eq 0) { exit 0 }
             Write-Host "zypper install failed (attempt $attempt)"
             if ($attempt -lt 3) { Start-Sleep -Seconds ($attempt * 15) }
@@ -352,6 +346,33 @@ jobs:
         bestEffortDnsParsing=true
         hostAddressLoopback=true
         "@
+
+    - name: Set up Go for the VPN test
+      if: contains(matrix.name, 'qase/vpn')
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: bats/qase/test-vpn/go.mod
+        cache-dependency-path: bats/qase/test-vpn/go.sum
+
+    - name: Build test-vpn
+      if: contains(matrix.name, 'qase/vpn')
+      shell: bash
+      run: go build -C bats/qase/test-vpn .
+      env:
+        GOWORK: 'off'
+
+    - name: "Windows: Download wintun.dll for the VPN test"
+      if: runner.os == 'Windows' && contains(matrix.name, 'qase/vpn')
+      shell: pwsh
+      run: |
+        $zip = Join-Path $env:RUNNER_TEMP 'wintun.zip'
+        Invoke-WebRequest -Uri https://www.wintun.net/builds/wintun-0.14.1.zip -OutFile $zip
+        $hash = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash
+        if ($hash -ne '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51') {
+          throw "wintun.zip has the wrong SHA-256 hash $hash"
+        }
+        Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP
+        Copy-Item (Join-Path $env:RUNNER_TEMP 'wintun/bin/amd64/wintun.dll') bats/qase/test-vpn/
 
     - name: Set log directory
       shell: bash
@@ -450,6 +471,7 @@ jobs:
           RD_CONTAINER_ENGINE:\
           RD_KUBERNETES_VERSION:\
           RD_KUBERNETES_ALT_VERSION:\
+          RD_LOCATION:\
           RD_TAKE_SCREENSHOTS:\
           RD_TRACE:\
           RD_USE_GHCR_IMAGES:\

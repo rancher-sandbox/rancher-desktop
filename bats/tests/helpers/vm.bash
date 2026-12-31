@@ -506,3 +506,9 @@ wait_for_backend() {
     trace "waiting for backend to be available"
     try --max 60 --delay 10 assert_backend_available
 }
+
+wait_for_startup() { # [<Kubernetes version>]
+    wait_for_container_engine
+    wait_for_kubelet "$@"
+    wait_for_backend
+}

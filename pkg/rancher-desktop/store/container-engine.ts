@@ -174,8 +174,14 @@ class NerdctlContainerSubscriber extends Subscriber {
     // Nerdctl does not support the filtering we need
     this.subscription = client.docker.rdSubscribeToEvents(
       (event) => {
-        const topic: string = (event as any).Topic;
-        if (topic.startsWith('/containers/')) {
+        const { Topic: topic, ID: containerId, Event: details } = event as any;
+        // containerd also sends /tasks/ events for every exec, including health
+        // probes. Ignore those, because each fetch runs several nerdctl commands.
+        // The end of an exec is a /tasks/exit event with the ID of the exec.
+        const stateChanged = topic === '/tasks/start' ||
+          (topic === '/tasks/exit' && JSON.parse(details).id === containerId);
+
+        if (topic.startsWith('/containers/') || stateChanged) {
           dispatch('fetchContainers');
         } else if (topic.startsWith('/namespaces/')) {
           dispatch('fetchNamespaces');
@@ -273,6 +279,7 @@ export const mutations = {
     state.inspectData = inspectData;
   },
   SET_PARAMS(state, params: BulkParams) {
+    const namespaceChanged = params.namespace !== state.namespace;
     let clearData = false;
     switch (true) {
     case params.backend !== state.backend:
@@ -283,11 +290,11 @@ export const mutations = {
     if (clearData) {
       state.namespaces = null;
     }
-    if (clearData || params.namespace !== state.namespace) {
+    if (clearData || namespaceChanged) {
       state.subscriber?.destroy();
     }
     Object.assign(state, params);
-    if (clearData || params.namespace !== state.namespace) {
+    if (clearData || namespaceChanged) {
       state.subscriber = null;
       state.containers = null;
       state.volumes = null;
@@ -295,6 +302,22 @@ export const mutations = {
     }
   },
 } satisfies Partial<MutationsType<ContainersState>> & MutationTree<ContainersState>;
+
+/**
+ * Remember what the store shows when a fetch starts, so that the fetch can
+ * discard its result if the user has since changed the namespace or left the
+ * page.
+ * @returns A function that tells whether the store still wants the result.
+ */
+function trackFetch(state: ContainersState): () => boolean {
+  const { client, namespace, backend, type } = state;
+  const subscribed = !!state.subscriber;
+
+  return () => state.client === client && state.namespace === namespace &&
+    state.backend === backend && state.type === type &&
+    // Unsubscribing keeps the parameters above, so check the subscriber too.
+    !(subscribed && !state.subscriber);
+}
 
 type SubscribeParams = Omit<BulkParams, 'backend' | 'namespace'> & Partial<Pick<BulkParams, 'namespace'>>;
 
@@ -344,11 +367,18 @@ export const actions = {
     }
   },
   async fetchContainers({ commit, getters, state }) {
+    const isWanted = trackFetch(state);
+
     try {
       const { client, namespace } = state;
-      const containers = state.containers ?? {};
       const options = { all: true, namespace: getters.supportsNamespaces ? namespace : undefined };
       const apiContainers = await client?.docker.listContainers(options) ?? [];
+
+      if (!isWanted()) {
+        return;
+      }
+
+      const containers = state.containers ?? {};
       const ids = new Set<string>();
 
       // Update containers in-place to maintain any UI state
@@ -406,7 +436,9 @@ export const actions = {
         commit('SET_ERROR', null);
       }
     } catch (error: any) {
-      commit('SET_ERROR', { source: 'containers', error });
+      if (isWanted()) {
+        commit('SET_ERROR', { source: 'containers', error });
+      }
     }
   },
   async fetchContainerInspect({ commit, state }, { containerId, namespace }: { containerId: string, namespace?: string }) {
@@ -427,14 +459,22 @@ export const actions = {
     }
   },
   async fetchVolumes({ commit, getters, state }) {
+    const isWanted = trackFetch(state);
+
     try {
       const { client, namespace } = state;
+      const options = { namespace: getters.supportsNamespaces ? namespace : undefined };
+      const apiVolumes = await client?.docker.rdListVolumes(options) ?? [];
+
+      if (!isWanted()) {
+        return;
+      }
+
       const volumes = state.volumes ?? {};
       const names = new Set<string>();
-      const options = { namespace: getters.supportsNamespaces ? namespace : undefined };
 
       // Update volumes in-place to maintain any UI state.
-      for (const volume of await client?.docker.rdListVolumes(options) ?? []) {
+      for (const volume of apiVolumes) {
         volumes[volume.Name] = Object.assign(volumes[volume.Name] ?? {}, volume);
         names.add(volume.Name);
       }
@@ -449,7 +489,9 @@ export const actions = {
         commit('SET_ERROR', null);
       }
     } catch (error: any) {
-      commit('SET_ERROR', { source: 'volumes', error });
+      if (isWanted()) {
+        commit('SET_ERROR', { source: 'volumes', error });
+      }
     }
   },
 } satisfies ActionTree<ContainersState, any, typeof mutations, typeof getters>;
