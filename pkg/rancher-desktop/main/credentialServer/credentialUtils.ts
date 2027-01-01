@@ -6,6 +6,7 @@ import { findHomeDir } from '@kubernetes/client-node';
 
 import { spawnFile } from '@pkg/utils/childProcess';
 import Logging from '@pkg/utils/logging';
+import { parseJSONWithCredentials } from '@pkg/utils/parseJSON';
 import paths from '@pkg/utils/paths';
 
 interface credHelperInfo {
@@ -79,7 +80,7 @@ export async function list(): Promise<Record<string, string>> {
 async function getCredentialHelperInfo(command: string, payload: string): Promise<credHelperInfo> {
   const home = findHomeDir();
   const dockerConfig = path.join(home ?? '', '.docker', 'config.json');
-  const contents = JSON.parse(await fs.promises.readFile(dockerConfig, { encoding: 'utf-8' }));
+  const contents = parseJSONWithCredentials(await fs.promises.readFile(dockerConfig, { encoding: 'utf-8' }), dockerConfig);
   const credHelpers = contents.credHelpers;
   const credsStore = contents.credsStore;
 

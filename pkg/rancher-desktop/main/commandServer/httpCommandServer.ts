@@ -8,6 +8,7 @@ import _ from 'lodash';
 
 import { State } from '@pkg/backend/backend';
 import type { Settings } from '@pkg/config/settings';
+import { formatSettingsForLog } from '@pkg/config/settingsImpl';
 import type { TransientSettings } from '@pkg/config/transientSettings';
 import type { DiagnosticsResultCollection } from '@pkg/main/diagnostics/diagnostics';
 import { ExtensionMetadata } from '@pkg/main/extensions/types';
@@ -15,6 +16,7 @@ import mainEvents from '@pkg/main/mainEvents';
 import * as serverHelper from '@pkg/main/serverHelper';
 import { Snapshot } from '@pkg/main/snapshots/types';
 import Logging from '@pkg/utils/logging';
+import { parseJSONWithCredentials } from '@pkg/utils/parseJSON';
 import paths from '@pkg/utils/paths';
 import { jsonStringifyWithWhiteSpace } from '@pkg/utils/stringify';
 import { RecursivePartial } from '@pkg/utils/typeUtils';
@@ -427,7 +429,7 @@ export class HttpCommandServer {
     }
 
     try {
-      const result = JSON.parse(data) ?? {};
+      const result = parseJSONWithCredentials(data, 'The request') ?? {};
 
       if (typeof result !== 'object') {
         return [400, 'settings payload is not an object'];
@@ -435,8 +437,7 @@ export class HttpCommandServer {
 
       return result;
     } catch (err) {
-      // TODO: Revisit this log stmt if sensitive values (e.g. PII, IPs, creds) can be provided via this command
-      console.log(`${ functionName }: error processing JSON request block\n${ data }\n`, err);
+      console.log(`${ functionName }: error processing JSON request block`, err);
 
       return [400, 'error processing JSON request block'];
     }
@@ -488,7 +489,7 @@ export class HttpCommandServer {
         [errorCode, error] = body;
       } else {
         [result, error] = await this.commandWorker.proposeSettings(context, body);
-        console.error(`propose: ${ JSON.stringify(body) } -> ${ result }`);
+        console.error(`propose: ${ formatSettingsForLog(body) } -> ${ result }`);
       }
     } catch (ex) {
       console.error('proposedSettings: internal error:', ex);

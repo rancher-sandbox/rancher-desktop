@@ -35,7 +35,6 @@ func mungeContainersCreate(req *http.Request, contextValue *dockerproxy.RequestC
 	if err != nil {
 		return err
 	}
-	logrus.WithField("body", fmt.Sprintf("%+v", body)).Debug("read body")
 
 	modified := false
 	for bindIndex, bind := range body.Binds {

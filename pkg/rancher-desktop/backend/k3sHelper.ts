@@ -20,7 +20,7 @@ import { Architecture, VMExecutor } from './backend';
 
 import * as K8s from '@pkg/backend/k8s';
 import { KubeClient } from '@pkg/backend/kube/client';
-import { loadFromString, exportConfig } from '@pkg/backend/kubeconfig';
+import { loadFromString, exportConfig, withoutKubeconfigText } from '@pkg/backend/kubeconfig';
 import { ContainerEngine } from '@pkg/config/settings';
 import { t } from '@pkg/main/i18n';
 import mainEvents from '@pkg/main/mainEvents';
@@ -954,7 +954,7 @@ export default class K3sHelper extends events.EventEmitter {
       const config = new KubeConfig();
 
       try {
-        config.loadFromFile(kubeConfigPath, { onInvalidEntry: ActionOnInvalid.FILTER });
+        withoutKubeconfigText(() => config.loadFromFile(kubeConfigPath, { onInvalidEntry: ActionOnInvalid.FILTER }));
         if (config.contexts.find(ctx => ctx.name === contextName)) {
           return kubeConfigPath;
         }
@@ -998,7 +998,7 @@ export default class K3sHelper extends events.EventEmitter {
       const workConfig = new KubeConfig();
       const workContents = await configReader();
 
-      workConfig.loadFromString(workContents);
+      withoutKubeconfigText(() => workConfig.loadFromString(workContents));
       // @kubernetes/client-node doesn't have an API to modify the configs...
       const contextIndex = workConfig.contexts.findIndex(context => context.name === workConfig.currentContext);
 
@@ -1039,7 +1039,7 @@ export default class K3sHelper extends events.EventEmitter {
       try {
         // Don't use loadFromFile() because it calls MakePathsAbsolute().
         // Use custom loadFromString() that supports the `proxy-url` cluster field.
-        loadFromString(userConfig, fs.readFileSync(userPath, 'utf8'), { onInvalidEntry: ActionOnInvalid.FILTER });
+        withoutKubeconfigText(() => loadFromString(userConfig, fs.readFileSync(userPath, 'utf8'), { onInvalidEntry: ActionOnInvalid.FILTER }));
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
           console.log(`Error trying to load kubernetes config file ${ userPath }:`, err);

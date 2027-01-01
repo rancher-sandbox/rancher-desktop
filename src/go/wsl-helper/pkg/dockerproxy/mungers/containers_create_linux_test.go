@@ -30,6 +30,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
@@ -482,4 +483,38 @@ func TestContainersCreateReleasesMountsOnFailure(t *testing.T) {
 	err = bindManager.mungeContainersCreateRequest(req, contextValue, map[string]string{})
 	assert.ErrorIs(t, err, os.ErrNotExist)
 	assert.Empty(t, bindManager.entries)
+}
+
+func TestContainersCreateDoesNotLogSecrets(t *testing.T) {
+	var logs bytes.Buffer
+	oldOutput, oldLevel := logrus.StandardLogger().Out, logrus.GetLevel()
+	logrus.SetOutput(&logs)
+	logrus.SetLevel(logrus.TraceLevel)
+	defer func() {
+		logrus.SetOutput(oldOutput)
+		logrus.SetLevel(oldLevel)
+	}()
+
+	bindManager := &bindManager{
+		mountRoot: t.TempDir(),
+		entries:   make(map[string]bindManagerEntry),
+		statePath: path.Join(t.TempDir(), "state.json"),
+	}
+	source := t.TempDir()
+	buf := fmt.Appendf(nil, `{"Env": ["TOKEN=env-secret"], "HostConfig": {"Mounts": [
+		{"Type": "volume", "Source": "share", "VolumeOptions": {"DriverConfig": {"Options": {"o": "password=mount-secret"}}}},
+		{"Type": "bind", "Source": %q, "Target": "/bar"}]}}`, source)
+	req, err := http.NewRequestWithContext(
+		t.Context(),
+		http.MethodPost,
+		"http://nowhere.invalid/",
+		bytes.NewReader(buf))
+	require.NoError(t, err)
+	err = bindManager.mungeContainersCreateRequest(req, &dockerproxy.RequestContextValue{}, nil)
+	require.NoError(t, err)
+
+	assert.Contains(t, logs.String(), "volume:share")
+	assert.Contains(t, logs.String(), "bind:"+source)
+	assert.NotContains(t, logs.String(), "env-secret")
+	assert.NotContains(t, logs.String(), "mount-secret")
 }

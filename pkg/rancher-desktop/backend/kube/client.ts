@@ -7,6 +7,7 @@ import util from 'util';
 
 import * as k8s from '@kubernetes/client-node';
 
+import { withoutKubeconfigText } from '@pkg/backend/kubeconfig';
 import Logging from '@pkg/utils/logging';
 import { defined } from '@pkg/utils/typeUtils';
 
@@ -210,7 +211,7 @@ export class KubeClient extends events.EventEmitter {
    */
   constructor() {
     super();
-    this.kubeconfig.loadFromDefault();
+    withoutKubeconfigText(() => this.kubeconfig.loadFromDefault());
     this.kubeconfig.currentContext = 'rancher-desktop';
     this.forwarder = new k8s.PortForward(this.kubeconfig, true);
     this.shutdown = false;
@@ -491,8 +492,6 @@ export class KubeClient extends events.EventEmitter {
 
       console.debug(`Got endpoints subsets: ${ JSON.stringify(endpoints) }`);
       const pod = await this.getActivePodFromEndpointSubsets(endpoints);
-
-      console.debug(`Got active pod: ${ JSON.stringify(pod) }`);
 
       if (!pod) {
         throw new Error(`No active pod found`);

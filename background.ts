@@ -157,7 +157,7 @@ Electron.app.on('second-instance', async() => {
 // takes care of any propagation of settings we want to do
 // when settings change
 mainEvents.on('settings-update', async(newSettings) => {
-  console.log(`mainEvents settings-update: ${ JSON.stringify(newSettings) }`);
+  console.log(`mainEvents settings-update: ${ settingsImpl.formatSettingsForLog(newSettings) }`);
   nativeTheme.themeSource = newSettings.application.theme;
   const runInDebugMode = settingsImpl.runInDebugMode(newSettings.application.debug);
 
@@ -283,7 +283,8 @@ Electron.app.whenReady().then(async() => {
       } else if (!noModalDialogs) {
         showErrorDialog('Invalid command-line arguments', err.message, false);
       }
-      console.log(`Failed to update command from argument ${ commandLineArgs.join(', ') }`, err);
+      // Don't log the arguments, because they can contain the proxy password.
+      console.log('Failed to update settings from the command line:', err);
     }
 
     httpCommandServer = new HttpCommandServer(new BackgroundCommandWorker());
@@ -736,7 +737,7 @@ ipcMainProxy.on('settings-read', (event) => {
 // This is the synchronous version of the above; we still use
 // ipcRenderer.sendSync in some places, so it's required for now.
 ipcMainProxy.on('settings-read', (event) => {
-  console.debug(`event settings-read in main: ${ JSON.stringify(cfg) }`);
+  console.debug(`event settings-read in main: ${ settingsImpl.formatSettingsForLog(cfg) }`);
   event.returnValue = cfg;
 });
 

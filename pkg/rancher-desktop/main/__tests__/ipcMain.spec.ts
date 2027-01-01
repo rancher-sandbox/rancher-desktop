@@ -173,4 +173,30 @@ describe('IpcMainProxy', () => {
     expect(cb).toHaveBeenCalledTimes(1);
     expect(log.debug).toHaveBeenCalledTimes(1);
   });
+
+  it('should log event arguments', () => {
+    subject.on('extensions/spawn/kill', jest.fn());
+    emitter.emit('extensions/spawn/kill', null, 'exec-id');
+    expect(log.debug).toHaveBeenCalledWith(expect.stringContaining('exec-id'));
+  });
+
+  it.each(['container-exec/input', 'extensions/open-external', 'extensions/spawn/streaming'] as const)('should not log %s arguments', (topic) => {
+    const cb = jest.fn();
+
+    subject.on(topic, cb);
+    emitter.emit(topic, null, 'top-secret');
+    expect(cb).toHaveBeenCalledWith(null, 'top-secret');
+    expect(log.debug).toHaveBeenCalledWith(expect.stringContaining(topic));
+    expect(log.debug).not.toHaveBeenCalledWith(expect.stringContaining('top-secret'));
+  });
+
+  it.each(['extensions/spawn/blocking', 'extensions/vm/http-fetch'] as const)('should not log %s arguments', async(topic) => {
+    const cb = jest.fn(() => Promise.resolve({} as any));
+
+    subject.handle(topic, cb);
+    await emitter.invoke(topic, 'top-secret');
+    expect(cb).toHaveBeenCalledWith(null, 'top-secret');
+    expect(log.debug).toHaveBeenCalledWith(expect.stringContaining(topic));
+    expect(log.debug).not.toHaveBeenCalledWith(expect.stringContaining('top-secret'));
+  });
 });

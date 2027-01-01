@@ -210,7 +210,7 @@ export default class LimaKubernetesBackend extends events.EventEmitter implement
       t('progress.updatingKubeconfig'),
       50,
       this.k3sHelper.updateKubeconfig(
-        () => this.vm.execCommand({ capture: true, root: true }, 'cat', '/etc/rancher/k3s/k3s.yaml'),
+        () => this.vm.execCommand({ capture: true, root: true, hideOutput: true }, 'cat', '/etc/rancher/k3s/k3s.yaml'),
       ));
 
     const client = this.client = kubeClient?.() || new KubeClient();

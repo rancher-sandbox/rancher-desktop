@@ -16,6 +16,7 @@ import { spawn, spawnFile } from '@pkg/utils/childProcess';
 import clone from '@pkg/utils/clone';
 import Latch from '@pkg/utils/latch';
 import Logging from '@pkg/utils/logging';
+import { parseJSONWithCredentials } from '@pkg/utils/parseJSON';
 import paths from '@pkg/utils/paths';
 import { executable } from '@pkg/utils/resources';
 import { defined, RecursivePartial } from '@pkg/utils/typeUtils';
@@ -458,7 +459,7 @@ export default class WindowsIntegrationManager implements IntegrationManager {
       let config: { cliPluginsExtraDirs?: string[] } = {};
 
       try {
-        config = JSON.parse(await fs.promises.readFile(configPath, 'utf-8'));
+        config = parseJSONWithCredentials(await fs.promises.readFile(configPath, 'utf-8'), configPath);
       } catch (error) {
         if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
           // If the file does not exist, create it.

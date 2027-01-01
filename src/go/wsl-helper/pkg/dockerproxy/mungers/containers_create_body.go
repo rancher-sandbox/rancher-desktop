@@ -256,16 +256,8 @@ func (body *containersCreateBody) writeTo(req *http.Request) error {
 	return nil
 }
 
-// String returns the request body as the client sent it, for logging.
-func (body *containersCreateBody) String() string {
-	return string(body.raw)
-}
-
-// String returns the mount as JSON, for logging.
+// String returns the type and source of the mount, for logging.  It leaves out
+// the other fields, because the volume driver options can contain a password.
 func (mount *containersCreateMount) String() string {
-	buf, err := marshalJSON(mount.fields)
-	if err != nil {
-		return fmt.Sprintf("%+v", mount.fields)
-	}
-	return string(buf)
+	return mount.Type + ":" + mount.Source
 }

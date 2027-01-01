@@ -3,6 +3,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import util from 'util';
 
 import { jest } from '@jest/globals';
 import yaml from 'yaml';
@@ -19,8 +20,8 @@ const modules = mockModules({
   // serves both assets that lima.ts reads at load time; their top-level keys
   // differ.
   '@pkg/assets/networks-config.yaml': { ...loadAsset('dependencies.yaml'), ...loadAsset('networks-config.yaml') },
-  electron:                           undefined,
-  '@pkg/utils/logging':               undefined,
+  electron:                           undefined as any,
+  '@pkg/utils/logging':               { lima: { debug: jest.fn(), log: jest.fn() }, background: { debug: jest.fn() }, Log: class {} },
   '@pkg/sudo-prompt':                 { exec: jest.fn() },
   '@pkg/utils/paths':                 { lima: '' },
 });
@@ -47,12 +48,42 @@ const CUSTOM_NETWORKS = HOSTILE_NETWORKS
   .replace(/192\.168\.206/g, '192.168.107')
   .replace(/netmask: ".*"/, 'netmask: 255.255.255.0');
 
-/** Stubs the host network lookup. */
+/** Stubs the host network lookup, and runs VM commands as Node.js scripts on the host. */
 class TestBackend extends LimaBackend {
   getDarwinHostNetworks() {
     return Promise.resolve([]);
   }
+
+  protected limaWithCapture(options: any, ...args: string[]) {
+    return this.spawnWithCapture(process.execPath, options, '-e', args[args.length - 1]);
+  }
 }
+
+describe('LimaBackend.execCommand with hideOutput', () => {
+  const { log } = modules['@pkg/utils/logging'].lima;
+  const options = { capture: true, hideOutput: true } as const;
+  const script = 'console.log(["top", "secret"].join("-"))';
+  const subj: TestBackend = Object.create(TestBackend.prototype);
+
+  beforeEach(() => {
+    log.mockClear();
+  });
+
+  it('returns the output without logging it', async() => {
+    await expect(subj.execCommand(options, script)).resolves.toEqual('top-secret\n');
+    expect(log).toHaveBeenCalledWith(expect.stringContaining(script));
+    expect(util.inspect(log.mock.calls)).not.toContain('top-secret');
+  });
+
+  it('keeps the output of a failed command out of the log and the error', async() => {
+    const error = await subj.execCommand(options, `${ script }; process.exitCode = 3`).catch((ex: unknown) => ex);
+
+    expect(error).toHaveProperty('code', 3);
+    expect(util.inspect(error)).not.toContain('top-secret');
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('exited with code 3'));
+    expect(util.inspect(log.mock.calls)).not.toContain('top-secret');
+  });
+});
 
 describe('LimaBackend root command inputs', () => {
   let workdir: string;

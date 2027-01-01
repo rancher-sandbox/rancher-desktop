@@ -30,6 +30,25 @@ interface Cluster {
   readonly proxyUrl?:      string;
 }
 
+/**
+ * Call the given function to parse a kubeconfig file. When the file isn't valid
+ * YAML, throw an error that doesn't quote the file.
+ */
+export function withoutKubeconfigText<T>(parse: () => T): T {
+  try {
+    return parse();
+  } catch (ex: any) {
+    // The yaml package throws a ReferenceError for an unknown alias.
+    if (/^YAML|^ReferenceError$/.test(ex?.name)) {
+      const line = ex.linePos?.[0].line ?? (ex.mark && ex.mark.line + 1);
+
+      // eslint-disable-next-line preserve-caught-error -- The original error can quote the file.
+      throw new Error(line ? `Invalid YAML at line ${ line }` : 'Invalid YAML');
+    }
+    throw ex;
+  }
+}
+
 export function loadFromString(kubeConfig : KubeConfig, config: string, opts?: Partial<ConfigOptions>): void {
   const obj = yaml.parse(config);
 

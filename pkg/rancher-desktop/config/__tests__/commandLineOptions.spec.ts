@@ -293,6 +293,19 @@ describe('commandLineOptions', () => {
       }).toThrow(`No value provided for option ${ arg }`);
     });
 
+    test.each([
+      '--kubernetes.version',
+      'unexpected',
+      '--experimental.virtualMachine.proxy.typo=top-secret',
+      '--experimental.virtualMachine.proxy={"password":"top-secret"}',
+    ])('should not include the proxy password in the error for %s', (arg) => {
+      const password = '--experimental.virtualMachine.proxy.password=top-secret';
+
+      expect(() => {
+        updateFromCommandLine(prefs, lockedSettings, [password, arg]);
+      }).toThrow(expect.objectContaining({ message: expect.not.stringContaining('top-secret') }));
+    });
+
     test('should complain about a missing numeric value', () => {
       const arg = '--virtualMachine.memoryInGB';
 

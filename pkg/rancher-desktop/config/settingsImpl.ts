@@ -19,6 +19,7 @@ import { PathManagementStrategy } from '@pkg/integrations/pathManager';
 import clone from '@pkg/utils/clone';
 import { splitImageReference } from '@pkg/utils/dockerUtils';
 import Logging from '@pkg/utils/logging';
+import { parseJSONWithCredentials } from '@pkg/utils/parseJSON';
 import paths from '@pkg/utils/paths';
 import { RecursivePartial, RecursiveReadonly } from '@pkg/utils/typeUtils';
 
@@ -32,6 +33,23 @@ let _isFirstRun = false;
 let settings: Settings | undefined;
 
 /**
+ * Format settings for a log message, with the proxy password hidden.
+ */
+export function formatSettingsForLog(value: RecursivePartial<Settings>): string {
+  return JSON.stringify(value, (key, item) => {
+    if (key === 'password' && item) {
+      return '<hidden>';
+    }
+    if (key === 'address' && typeof item === 'string') {
+      // Users can enter http://user:password@host as the address.
+      return item.replace(/^(\w+:\/\/)?.*@/s, '$1<hidden>@');
+    }
+
+    return item;
+  });
+}
+
+/**
  * Load the settings file from disk, doing any migrations as necessary.
  */
 function loadFromDisk(): Settings {
@@ -41,10 +59,15 @@ function loadFromDisk(): Settings {
   let originalConfig: Record<string, any>;
 
   try {
-    originalConfig = JSON.parse(rawdata.toString());
+    originalConfig = parseJSONWithCredentials(rawdata.toString(), settingsPath);
   } catch (err: any) {
-    console.error(`Error JSON-parsing existing settings contents ${ rawdata }`, err);
-    console.error('The old settings file will be replaced with the default settings.');
+    console.error('Error parsing existing settings:', err);
+    try {
+      fs.renameSync(settingsPath, `${ settingsPath }.invalid`);
+      console.error(`Using the default settings; the old settings file is now ${ settingsPath }.invalid`);
+    } catch (renameError) {
+      console.error('Using the default settings; could not rename the old settings file:', renameError);
+    }
 
     return defaultSettings;
   }
