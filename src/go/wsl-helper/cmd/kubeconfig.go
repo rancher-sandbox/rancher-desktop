@@ -54,13 +54,13 @@ var kubeconfigCmd = &cobra.Command{
 
 		configDir := path.Join(homedir.HomeDir(), ".kube")
 		linkPath := path.Join(configDir, "config")
-		unsupportedConfig, symlinkErr := requireManualSymlink(linkPath)
+		unsupportedConfig, symlinkErr := requireManualSymlink(linkPath, configPath, !verify)
 		if verify {
 			if unsupportedConfig {
-				logrus.Fatalf("kubeConfig: %s contains non-rancher desktop configuration", linkPath)
+				return fmt.Errorf("kubeConfig: %s contains non-rancher desktop configuration", linkPath)
 			}
-			logrus.Infof("Verified kubeConfig: %s, it only contains Rancher Desktop configuration", linkPath)
-			os.Exit(0)
+			logrus.Infof("Verified kubeConfig: %s", linkPath)
+			return nil
 		}
 
 		if configPath == "" {
@@ -119,15 +119,29 @@ var kubeconfigCmd = &cobra.Command{
 
 // requireManualSymlink checks the config to determine if it contains a single entry for Contexts, Clusters, and Users.
 // If all three are named 'rancher-desktop', we assume that this configuration was written by Rancher Desktop 1.12,
-// and we can remove it and replace it with a symlink. If a user's config contains Rancher Desktop's specific configuration
-// along with user-provided config, or if it only contains user-provided config, we return a true and an error.
-// This indicates through diagnostics to the user that manual action is required.
-func requireManualSymlink(linkPath string) (bool, error) {
+// and we can remove it (if remove is set) and replace it with a symlink. If a user's config contains Rancher Desktop's
+// specific configuration along with user-provided config, or if it only contains user-provided config, we return a
+// true and an error. This indicates through diagnostics to the user that manual action is required.
+// Only a regular file is checked; a symlink, or the Windows kubeconfig itself (when ~/.kube links to the Windows
+// .kube directory), is left alone.
+func requireManualSymlink(linkPath, windowsConfig string, remove bool) (bool, error) {
+	info, err := os.Lstat(linkPath)
+	if err != nil || !info.Mode().IsRegular() {
+		return false, nil
+	}
+	if windowsConfig != "" {
+		if windowsInfo, err := os.Stat(windowsConfig); err == nil && os.SameFile(info, windowsInfo) {
+			return false, nil
+		}
+	}
 	// Check to see if config is rancher desktop only
 	if existingConfig, err := readKubeConfig(linkPath); err == nil {
 		if len(existingConfig.Contexts) == 1 && existingConfig.Contexts[0].Name == rdCluster &&
 			len(existingConfig.Clusters) == 1 && existingConfig.Clusters[0].Name == rdCluster &&
 			len(existingConfig.Users) == 1 && existingConfig.Users[0].Name == rdCluster {
+			if !remove {
+				return false, nil
+			}
 			if err := removeConfig(linkPath); err != nil {
 				return false, err
 			}

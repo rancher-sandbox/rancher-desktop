@@ -34,6 +34,18 @@ clusters: [{name: other}]
 users: [{name: other}]
 `
 
+const rdKubeconfig = `
+contexts: [{name: rancher-desktop}]
+clusters: [{name: rancher-desktop}]
+users: [{name: rancher-desktop}]
+`
+
+const mixedKubeconfig = `
+contexts: [{name: rancher-desktop}, {name: other}]
+clusters: [{name: rancher-desktop}, {name: other}]
+users: [{name: rancher-desktop}, {name: other}]
+`
+
 // runKubeconfig runs the kubeconfig command the way Rancher Desktop does, with
 // the path to the Windows kubeconfig in the environment.
 func runKubeconfig(t *testing.T, windowsConfig string, enable bool) error {
@@ -47,6 +59,19 @@ func runKubeconfig(t *testing.T, windowsConfig string, enable bool) error {
 	return kubeconfigCmd.RunE(kubeconfigCmd, nil)
 }
 
+// verifyKubeconfig runs the kubeconfig command with --verify, the way the
+// Diagnostics check does.
+func verifyKubeconfig(t *testing.T, windowsConfig string) error {
+	t.Helper()
+	t.Setenv("KUBECONFIG", windowsConfig)
+	flags := kubeconfigCmd.PersistentFlags()
+	require.NoError(t, flags.Set("verify", "true"))
+	t.Cleanup(func() {
+		assert.NoError(t, flags.Set("verify", "false"))
+	})
+	return kubeconfigCmd.RunE(kubeconfigCmd, nil)
+}
+
 // setupHome creates a home directory with an empty .kube directory.  It returns
 // the path to the kubeconfig in there, and a path for the Windows kubeconfig;
 // neither file exists yet.
@@ -56,6 +81,74 @@ func setupHome(t *testing.T) (linkPath, windowsConfig string) {
 	t.Setenv("HOME", home)
 	require.NoError(t, os.Mkdir(filepath.Join(home, ".kube"), 0o750))
 	return filepath.Join(home, ".kube", "config"), filepath.Join(t.TempDir(), "config")
+}
+
+// setupLinkedHome creates a home directory whose .kube directory is a link to
+// the directory of the Windows kubeconfig, and writes the given contents to
+// that kubeconfig.  It returns the path to the Windows kubeconfig.
+func setupLinkedHome(t *testing.T, contents string) (windowsConfig string) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	windowsDir := t.TempDir()
+	require.NoError(t, os.Symlink(windowsDir, filepath.Join(home, ".kube")))
+	windowsConfig = filepath.Join(windowsDir, "config")
+	require.NoError(t, os.WriteFile(windowsConfig, []byte(contents), 0o600))
+	return windowsConfig
+}
+
+// assertLink checks that linkPath is still a link to target.
+func assertLink(t *testing.T, linkPath, target string) {
+	t.Helper()
+	actual, err := os.Readlink(linkPath)
+	require.NoError(t, err)
+	assert.Equal(t, target, actual)
+}
+
+func TestKubeconfigVerify(t *testing.T) {
+	t.Run("passes when the kubeconfig links to a Windows kubeconfig with other clusters", func(t *testing.T) {
+		linkPath, windowsConfig := setupHome(t)
+		require.NoError(t, os.WriteFile(windowsConfig, []byte(mixedKubeconfig), 0o600))
+		require.NoError(t, os.Symlink(windowsConfig, linkPath))
+		require.NoError(t, verifyKubeconfig(t, windowsConfig))
+		assertLink(t, linkPath, windowsConfig)
+	})
+
+	t.Run("keeps the link to a Windows kubeconfig with only Rancher Desktop", func(t *testing.T) {
+		linkPath, windowsConfig := setupHome(t)
+		require.NoError(t, os.WriteFile(windowsConfig, []byte(rdKubeconfig), 0o600))
+		require.NoError(t, os.Symlink(windowsConfig, linkPath))
+		require.NoError(t, verifyKubeconfig(t, windowsConfig))
+		assertLink(t, linkPath, windowsConfig)
+	})
+
+	t.Run("keeps the Windows kubeconfig when .kube links to its directory", func(t *testing.T) {
+		windowsConfig := setupLinkedHome(t, rdKubeconfig)
+		require.NoError(t, verifyKubeconfig(t, windowsConfig))
+		assert.FileExists(t, windowsConfig)
+	})
+
+	t.Run("passes when .kube links to the directory of a Windows kubeconfig with other clusters", func(t *testing.T) {
+		windowsConfig := setupLinkedHome(t, mixedKubeconfig)
+		require.NoError(t, verifyKubeconfig(t, windowsConfig))
+		assert.FileExists(t, windowsConfig)
+	})
+
+	t.Run("fails for a kubeconfig with other clusters", func(t *testing.T) {
+		linkPath, windowsConfig := setupHome(t)
+		require.NoError(t, os.WriteFile(linkPath, []byte(mixedKubeconfig), 0o600))
+		require.ErrorContains(t, verifyKubeconfig(t, windowsConfig), "contains non-rancher desktop configuration")
+		assert.FileExists(t, linkPath)
+	})
+
+	t.Run("does not remove a kubeconfig with only Rancher Desktop", func(t *testing.T) {
+		linkPath, windowsConfig := setupHome(t)
+		require.NoError(t, os.WriteFile(linkPath, []byte(rdKubeconfig), 0o600))
+		require.NoError(t, verifyKubeconfig(t, windowsConfig))
+		contents, err := os.ReadFile(linkPath)
+		require.NoError(t, err)
+		assert.Equal(t, rdKubeconfig, string(contents))
+	})
 }
 
 func TestKubeconfigDisable(t *testing.T) {
@@ -101,6 +194,12 @@ func TestKubeconfigDisable(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, userKubeconfig, string(contents))
 	})
+
+	t.Run("keeps the Windows kubeconfig when .kube links to its directory", func(t *testing.T) {
+		windowsConfig := setupLinkedHome(t, rdKubeconfig)
+		require.NoError(t, runKubeconfig(t, windowsConfig, false))
+		assert.FileExists(t, windowsConfig)
+	})
 }
 
 func TestKubeconfigEnable(t *testing.T) {
@@ -117,5 +216,37 @@ func TestKubeconfigEnable(t *testing.T) {
 		linkPath, windowsConfig := setupHome(t)
 		require.ErrorContains(t, runKubeconfig(t, windowsConfig, true), "could not open Windows kubeconfig")
 		assert.NoFileExists(t, linkPath)
+	})
+
+	t.Run("keeps the link to a Windows kubeconfig with other clusters", func(t *testing.T) {
+		linkPath, windowsConfig := setupHome(t)
+		require.NoError(t, os.WriteFile(windowsConfig, []byte(mixedKubeconfig), 0o600))
+		require.NoError(t, os.Symlink(windowsConfig, linkPath))
+		require.NoError(t, runKubeconfig(t, windowsConfig, true))
+		assertLink(t, linkPath, windowsConfig)
+	})
+
+	t.Run("keeps the Windows kubeconfig when .kube links to its directory", func(t *testing.T) {
+		windowsConfig := setupLinkedHome(t, rdKubeconfig)
+		require.NoError(t, runKubeconfig(t, windowsConfig, true))
+		assert.FileExists(t, windowsConfig)
+	})
+
+	t.Run("replaces a kubeconfig with only Rancher Desktop", func(t *testing.T) {
+		linkPath, windowsConfig := setupHome(t)
+		require.NoError(t, os.WriteFile(windowsConfig, nil, 0o600))
+		require.NoError(t, os.WriteFile(linkPath, []byte(rdKubeconfig), 0o600))
+		require.NoError(t, runKubeconfig(t, windowsConfig, true))
+		assertLink(t, linkPath, windowsConfig)
+	})
+
+	t.Run("keeps a kubeconfig with other clusters", func(t *testing.T) {
+		linkPath, windowsConfig := setupHome(t)
+		require.NoError(t, os.WriteFile(windowsConfig, nil, 0o600))
+		require.NoError(t, os.WriteFile(linkPath, []byte(mixedKubeconfig), 0o600))
+		require.ErrorContains(t, runKubeconfig(t, windowsConfig, true), "not overwriting kubeconfig file")
+		contents, err := os.ReadFile(linkPath)
+		require.NoError(t, err)
+		assert.Equal(t, mixedKubeconfig, string(contents))
 	})
 }

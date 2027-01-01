@@ -520,28 +520,49 @@ export default class WindowsIntegrationManager implements IntegrationManager {
   }
 
   /**
-   * verifyAllDistrosKubeConfig loops through all the available distros
-   * and checks if the kubeconfig can be managed; if any distro fails
-   * the check, an exception is thrown.
+   * verifyAllDistrosKubeConfig loops through the running distros that have
+   * integration enabled and checks if the kubeconfig can be managed; if any
+   * distro fails the check, an exception is thrown.  Nothing is checked when
+   * Kubernetes is disabled, as no distro needs the kubeconfig then.
    */
   async verifyAllDistrosKubeConfig() {
+    if (!this.settings.kubernetes?.enabled) {
+      return;
+    }
+
+    let kubeconfigPath: string | undefined;
+
+    try {
+      kubeconfigPath = await K3sHelper.findKubeConfigToUpdate('rancher-desktop');
+    } catch (error) {
+      console.error(`Could not determine kubeconfig to verify: ${ error }`);
+    }
+
     const distros = await this.supportedDistros;
     const running = await this.runningDistros;
 
     await Promise.all(distros
-      .filter(distro => running.has(distro.name))
-      .map(distro => this.verifyDistroKubeConfig(distro.name)));
+      .filter(distro => running.has(distro.name) && this.settings.WSL?.integrations?.[distro.name] === true)
+      .map(distro => this.verifyDistroKubeConfig(distro.name, kubeconfigPath)));
   }
 
   /**
    * verifyDistroKubeConfig calls the wsl-helper kubeconfig --verify per distro.
    * It determines the condition of the kubeConfig from the returned error code.
+   * @param kubeconfigPath The Windows kubeconfig, so that wsl-helper can
+   * recognize a ~/.kube/config that already is that file.
    */
-  protected async verifyDistroKubeConfig(distro: string) {
+  protected async verifyDistroKubeConfig(distro: string, kubeconfigPath?: string) {
     try {
       const wslHelper = await this.getLinuxToolPath(distro, executable('wsl-helper-linux'));
+      const env = kubeconfigPath
+        ? {
+          KUBECONFIG: kubeconfigPath,
+          WSLENV:     `${ process.env.WSLENV }:KUBECONFIG/up`,
+        }
+        : undefined;
 
-      await this.execCommand({ distro }, wslHelper, 'kubeconfig', '--verify');
+      await this.execCommand({ distro, env }, wslHelper, 'kubeconfig', '--verify');
     } catch (cause: any) {
       // Only throw for a specific error code 1, since we control that from the
       // kubeconfig --verify command. The logic here is to bubble up this error
