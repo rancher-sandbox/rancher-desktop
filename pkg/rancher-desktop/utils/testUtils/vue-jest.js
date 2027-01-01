@@ -8,7 +8,7 @@ import crypto from 'crypto';
 
 import babelJest from 'babel-jest';
 import typescript from 'typescript';
-import { compileTemplate, parse } from 'vue/compiler-sfc';
+import { compileScript, compileTemplate, parse } from 'vue/compiler-sfc';
 
 /**
  * @import { SFCDescriptor, SFCParseOptions } from 'vue/compiler-sfc'
@@ -94,6 +94,14 @@ function processTemplate(descriptor) {
   return results.code;
 }
 
+/** @type (descriptor: SFCDescriptor) => string */
+function processScriptSetup(descriptor) {
+  // The template can use everything in the script, so compile them together.
+  const { content, lang } = compileScript(descriptor, { id: descriptor.filename, inlineTemplate: true });
+
+  return lang === 'ts' ? compileTypeScript(content, descriptor.filename) : content;
+}
+
 /** @type {SyncTransformer<VueJestTransformOptions>} */
 export default {
   getCacheKey(sourceText, sourcePath, options) {
@@ -106,6 +114,11 @@ export default {
 
   process(sourceText, filename, options) {
     const { descriptor } = parse(sourceText, { filename, ...options.transformerConfig });
+
+    if (descriptor.scriptSetup) {
+      return { code: processScriptSetup(descriptor) };
+    }
+
     const code = `
       ${ processScript(descriptor, options) }
       ${ processTemplate(descriptor) }

@@ -66,13 +66,19 @@ describe('Volumes methods', () => {
   describe('deletion', () => {
     /** Build the row SortableTable would render for a single volume. */
     function rowFor(item: any, context: any) {
-      const self = {
-        volumes: { [item.Name]: item },
+      const self: any = {
+        volumes:         { [item.Name]: item },
+        listedNamespace: 'listed',
         t,
         ...context,
       };
 
-      return (Volumes as any).computed.rows.call(self)[0];
+      const row = (Volumes as any).computed.rows.call(self)[0];
+
+      // The list can change while the user has the row's menu or dialog open.
+      self.listedNamespace = 'other';
+
+      return row;
     }
 
     it('confirms the whole bulk selection, and deletes none of it when cancelled', async() => {
@@ -92,7 +98,7 @@ describe('Volumes methods', () => {
       const row = rowFor(doomed[0], { execCommand, confirmDelete: () => Promise.resolve(true) });
 
       await row.deleteVolume(doomed);
-      expect(execCommand).toHaveBeenCalledWith(['volume', 'rm'], doomed);
+      expect(execCommand).toHaveBeenCalledWith(['volume', 'rm'], doomed, 'listed');
     });
 
     it('targets the row when the bulk selection is empty', async() => {
@@ -101,7 +107,7 @@ describe('Volumes methods', () => {
       const row = rowFor(spared, { execCommand, confirmDelete: () => Promise.resolve(true) });
 
       await row.deleteVolume([]);
-      expect(execCommand).toHaveBeenCalledWith(['volume', 'rm'], [spared]);
+      expect(execCommand).toHaveBeenCalledWith(['volume', 'rm'], [spared], 'listed');
     });
   });
 });

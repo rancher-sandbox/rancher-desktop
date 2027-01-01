@@ -187,6 +187,7 @@ export default defineComponent({
        * @type ReturnType<typeof setTimeout> | undefined
        */
       subscribeTimer:       undefined,
+      isClosed:             false,
       /**
        * The scroll position to go back to once the containers are listed.
        * @type number | undefined
@@ -224,12 +225,18 @@ export default defineComponent({
   computed: {
     ...mapGetters('k8sManager', { isK8sReady: 'isReady' }),
     ...mapTypedState('container-engine', ['containers', 'namespaces']),
+    ...mapTypedState('container-engine', { listedNamespace: 'namespace' }),
     ...mapTypedGetters('container-engine', ['namespace', 'supportsNamespaces', 'error']),
     /** @returns {RowItem[]} */
     rows() {
       if (!this.containers) {
         return [];
       }
+
+      // A menu or dialog can stay open after the list has changed. Its commands
+      // must still run in the namespace of these rows.
+      const namespace = this.listedNamespace;
+
       return Object.values(this.containers)
         .filter(container => {
           // Filter out containers from the 'kube-system' namespace
@@ -248,19 +255,19 @@ export default defineComponent({
           uptime:           container.started && dayjs(container.started).toNow(true),
           availableActions: this.getContainerActions(container),
           stopContainer:    (args) => {
-            this.execCommand('stop', this.containerCommandTarget(container, args));
+            this.execCommand('stop', this.containerCommandTarget(container, args), namespace);
           },
           restartContainer:   (args) => {
-            this.execCommand('restart', this.containerCommandTarget(container, args));
+            this.execCommand('restart', this.containerCommandTarget(container, args), namespace);
           },
           startContainer:   (args) => {
-            this.execCommand('start', this.containerCommandTarget(container, args));
+            this.execCommand('start', this.containerCommandTarget(container, args), namespace);
           },
           deleteContainer:   async(args) => {
             const targets = this.containerCommandTarget(container, args);
 
             if (await this.confirmDelete(targets)) {
-              await this.execCommand('rm', targets);
+              await this.execCommand('rm', targets, namespace);
             }
           },
           viewInfo: () => {
@@ -291,10 +298,7 @@ export default defineComponent({
     this.$store.dispatch('page/setHeader', { titleKey: 'containers.title' });
     this.restoreView();
 
-    ipcRenderer.on('settings-read', (event, settings) => {
-      this.settings = settings;
-      this.subscribe().catch(console.error);
-    });
+    ipcRenderer.on('settings-read', this.onSettingsRead);
 
     ipcRenderer.send('settings-read');
 
@@ -309,6 +313,8 @@ export default defineComponent({
     }
   },
   beforeUnmount() {
+    this.isClosed = true;
+    ipcRenderer.removeListener('settings-read', this.onSettingsRead);
     ipcRenderer.removeListener('settings-update', this.updateSettings);
     this.$store.dispatch('container-engine/unsubscribe').catch(console.error);
     clearTimeout(this.subscribeTimer);
@@ -378,7 +384,7 @@ export default defineComponent({
       clearTimeout(this.subscribeTimer);
       try {
         if (!window.ddClient || !this.isK8sReady || !this.settings) {
-          setTimeout(() => this.subscribe(), 1_000);
+          this.subscribeTimer = setTimeout(() => this.subscribe(), 1_000);
           return;
         }
         await this.$store.dispatch('container-engine/subscribe', {
@@ -388,6 +394,11 @@ export default defineComponent({
       } catch (error) {
         console.error('There was a problem subscribing to container events:', { error });
       }
+    },
+
+    onSettingsRead(_event, settings) {
+      this.settings = settings;
+      this.subscribe().catch(console.error);
     },
 
     updateSettings(_event, settings) {
@@ -415,6 +426,9 @@ export default defineComponent({
         this.pendingScrollTop = undefined;
         await ipcRenderer.invoke('settings-write',
           { containers: { namespace: value } } );
+        if (this.isClosed) {
+          return;
+        }
         this.$store.dispatch('container-engine/subscribe', {
           type:      'containers',
           client:    window.ddClient,
@@ -549,15 +563,16 @@ export default defineComponent({
      * Execute a command against some containers
      * @param command {string} The command to run
      * @param containers {Container[]} The containers to affect
+     * @param namespace {string | undefined} The namespace of the containers
      */
-    async execCommand(command, containers) {
+    async execCommand(command, containers, namespace) {
       try {
         const ids = containers.map(container => container.id);
         const options = { cwd: '/' };
 
         console.info(`Executing command ${ command } on container ${ ids }`);
         if (this.supportsNamespaces) {
-          options.namespace = this.namespace;
+          options.namespace = namespace;
         }
 
         const { stderr, stdout } = await window.ddClient.docker.cli.exec(command, [...ids], options);
@@ -693,6 +708,12 @@ export default defineComponent({
 
       if (main) {
         main.scrollTop = scrollTop;
+      }
+    },
+    namespace(namespace) {
+      // The page has already subscribed if the user selected the namespace here.
+      if (namespace !== this.listedNamespace) {
+        this.subscribe().catch(console.error);
       }
     },
     isK8sReady(isK8sReady) {

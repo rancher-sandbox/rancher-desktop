@@ -98,16 +98,22 @@ describe('Containers methods', () => {
   describe('deletion', () => {
     /** Build the row SortableTable would render for a single container. */
     function rowFor(item: any, context: any) {
-      const self = {
+      const self: any = {
         containers:             { [item.id]: item },
         supportsNamespaces:     true,
+        listedNamespace:        'listed',
         getContainerActions:    () => [],
         getPortList:            () => [],
         containerCommandTarget: methods.containerCommandTarget,
         ...context,
       };
 
-      return (Containers as any).computed.rows.call(self)[0];
+      const row = (Containers as any).computed.rows.call(self)[0];
+
+      // The list can change while the user has the row's menu or dialog open.
+      self.listedNamespace = 'other';
+
+      return row;
     }
 
     beforeEach(() => {
@@ -144,7 +150,7 @@ describe('Containers methods', () => {
       const row = rowFor(doomed, { execCommand, confirmDelete: () => Promise.resolve(true) });
 
       await row.deleteContainer();
-      expect(execCommand).toHaveBeenCalledWith('rm', [doomed]);
+      expect(execCommand).toHaveBeenCalledWith('rm', [doomed], 'listed');
     });
 
     it('confirms the whole bulk selection, and deletes none of it when cancelled', async() => {
@@ -164,7 +170,7 @@ describe('Containers methods', () => {
       const row = rowFor(doomed[0], { execCommand, confirmDelete: () => Promise.resolve(true) });
 
       await row.deleteContainer(doomed);
-      expect(execCommand).toHaveBeenCalledWith('rm', doomed);
+      expect(execCommand).toHaveBeenCalledWith('rm', doomed, 'listed');
     });
 
     it('leaves the container alone when the user cancels', async() => {

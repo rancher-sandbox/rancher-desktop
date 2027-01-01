@@ -165,7 +165,10 @@ const shellEverActivated = ref(false);
 const isK8sReady = computed(() => store.getters['k8sManager/isReady']);
 const containers = computed(() => store.state['container-engine'].containers);
 const supportsNamespaces = computed(() => store.getters['container-engine/supportsNamespaces']);
-const namespace = computed(() => supportsNamespaces.value ? settings.value?.containers?.namespace : undefined);
+// The namespace of the last list, normally the one that the user opened this
+// container from. The one in the preferences can be different.
+const listedNamespace: string | undefined = store.state['container-engine'].namespace;
+const namespace = computed(() => supportsNamespaces.value ? store.state['container-engine'].namespace : undefined);
 
 // Computed properties
 const containerId = computed(() => route.params.id as string || '');
@@ -220,8 +223,9 @@ const subscribe = async() => {
       return;
     }
     await store.dispatch('container-engine/subscribe', {
-      type:   'containers',
-      client: window.ddClient,
+      type:      'containers',
+      client:    window.ddClient,
+      namespace: listedNamespace,
     });
   } catch (error) {
     console.error('There was a problem subscribing to container events:', { error });
