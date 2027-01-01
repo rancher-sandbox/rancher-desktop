@@ -13,9 +13,17 @@ import (
 	"github.com/rancher-sandbox/rancher-desktop/src/go/rdctl/pkg/client"
 	"github.com/rancher-sandbox/rancher-desktop/src/go/rdctl/pkg/config"
 	"github.com/rancher-sandbox/rancher-desktop/src/go/rdctl/pkg/paths"
+	"github.com/rancher-sandbox/rancher-desktop/src/go/rdctl/pkg/runner"
 )
 
 const backendLockName = "backend.lock"
+
+// Stopping and starting the backend continue after the user cancels, so these
+// timeouts end the wait when the app doesn't respond.
+const (
+	stopTimeout  = 150 * time.Second // longer than the two minutes of polling in waitForVMState
+	startTimeout = 30 * time.Second
+)
 
 type BackendLocker interface {
 	Lock(ctx context.Context, appPaths *paths.Paths, action string) error
@@ -32,6 +40,9 @@ type LockData struct {
 // Lock the backend by creating the lock file and shutting down the VM.
 // The lock file will be deleted if Lock returns an error (e.g. the backend couldn't be stopped).
 func (lock *BackendLock) Lock(ctx context.Context, appPaths *paths.Paths, action string) error {
+	if ctx.Err() != nil {
+		return runner.ErrContextDone
+	}
 	if err := os.MkdirAll(appPaths.AppHome, 0o755); err != nil {
 		return fmt.Errorf("failed to create backend lock parent directory %q: %w", appPaths.AppHome, err)
 	}
@@ -58,7 +69,14 @@ func (lock *BackendLock) Lock(ctx context.Context, appPaths *paths.Paths, action
 	if err := file.Close(); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "failed to close backend lock file descriptor: %s", err)
 	}
-	err = ensureBackendStopped(ctx, action)
+	// Remove the lock file as soon as the user cancels. If something kills rdctl
+	// during the wait below, a leftover file would block the next start of the app.
+	defer context.AfterFunc(ctx, func() { _ = os.Remove(lockPath) })()
+	// Finish stopping the backend even if the user cancels the operation, because
+	// the app ignores a start request while the backend is stopping.
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopTimeout)
+	defer cancel()
+	err = ensureBackendStopped(stopCtx, action)
 	if err != nil {
 		_ = os.Remove(lockPath)
 	}
@@ -70,7 +88,10 @@ func (lock *BackendLock) Unlock(ctx context.Context, appPaths *paths.Paths, rest
 	lockPath := filepath.Join(appPaths.AppHome, backendLockName)
 	err := os.RemoveAll(lockPath)
 	if err == nil && restart {
-		err = ensureBackendStarted(ctx)
+		// The backend must restart after a cancelled operation too.
+		startCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), startTimeout)
+		defer cancel()
+		err = ensureBackendStarted(startCtx)
 	}
 	return err
 }
@@ -138,6 +159,9 @@ func waitForVMState(ctx context.Context, rdClient client.RDClient, desiredStates
 		}
 		if slices.Contains(desiredStates, state.VMState) {
 			return nil
+		}
+		if state.VMState == "ERROR" {
+			return errors.New("the backend reported an error")
 		}
 		time.Sleep(interval)
 	}

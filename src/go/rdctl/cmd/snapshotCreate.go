@@ -77,13 +77,19 @@ func createSnapshot(ctx context.Context, args []string) error {
 	})
 	defer stopAfterFunc()
 	_, err = manager.Create(notifyCtx, name, snapshotDescription)
-	if err != nil && !errors.Is(err, runner.ErrContextDone) {
+	if errors.Is(err, runner.ErrContextDone) {
+		return nil
+	}
+	var restartErr error
+	if errors.Is(err, snapshot.ErrNotRestarted) {
+		restartErr = err
+	} else if err != nil {
 		return fmt.Errorf("failed to create snapshot: %w", err)
 	}
 
 	// exclude snapshots directory from time machine backups if on macOS
 	if runtime.GOOS != "darwin" {
-		return nil
+		return restartErr
 	}
 	//nolint:gosec // manager.Snapshots is not a user input
 	execCmd := exec.CommandContext(ctx, "tmutil", "addexclusion", manager.Snapshots)
@@ -91,10 +97,10 @@ func createSnapshot(ctx context.Context, args []string) error {
 	if err != nil {
 		msg := fmt.Errorf("`tmutil addexclusion` failed to add exclusion to TimeMachine: %w: %s", err, output)
 		if outputJSONFormat {
-			return msg
+			return errors.Join(restartErr, msg)
 		} else {
 			logrus.Errorln(msg)
 		}
 	}
-	return nil
+	return restartErr
 }
