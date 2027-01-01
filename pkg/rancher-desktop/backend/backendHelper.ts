@@ -41,6 +41,24 @@ export const MANIFEST_CERT_MANAGER = 'z115-cert-manager';
 export const MANIFEST_SPIN_OPERATOR_CRDS = 'z120-spin-operator.crds';
 export const MANIFEST_SPIN_OPERATOR = 'z125-spin-operator';
 
+const OPENSSL_HASH_GLOB = '[0-9a-f]'.repeat(8);
+
+// Deletes the host CA certificates from the previous start, and the OpenSSL
+// hash links in /etc/ssl/certs. update-ca-certificates recreates the links.
+// The rd-*.crt files are numbered by their position in the host's list, so an
+// old link can point at a file that now holds a different certificate. And
+// Alpine's c_rehash allows at most 256 certificates for one subject, but it
+// doesn't apply that limit to the target of an old link. So with old links it
+// can count past 256 and crash, and then the start fails.
+// c_rehash names each link with the hash, a dot and a number, and for a CRL it
+// puts an `r` before the number. The loop deletes only symlinks whose name
+// after the dot starts with a digit, or with `r` and a digit. Any other file
+// with a hash name is the user's, and update-ca-certificates won't recreate
+// it, so the loop leaves it alone.
+export const REMOVE_PREVIOUS_CA_CERTS = 'set -o errexit; rm -f /usr/local/share/ca-certificates/rd-*.crt; ' +
+  `for link in /etc/ssl/certs/${ OPENSSL_HASH_GLOB }.[0-9]* /etc/ssl/certs/${ OPENSSL_HASH_GLOB }.r[0-9]*; do ` +
+  'if [ -L "$link" ]; then rm -f "$link"; fi; done';
+
 const STATIC_DIR = '/var/lib/rancher/k3s/server/static/rancher-desktop';
 const STATIC_CERT_MANAGER_CHART = `${ STATIC_DIR }/cert-manager.tgz`;
 const STATIC_SPIN_OPERATOR_CHART = `${ STATIC_DIR }/spin-operator.tgz`;

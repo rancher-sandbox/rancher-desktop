@@ -25,7 +25,7 @@ import {
   VMBackend,
   VMExecutor,
 } from './backend';
-import BackendHelper from './backendHelper';
+import BackendHelper, { REMOVE_PREVIOUS_CA_CERTS } from './backendHelper';
 import { ContainerEngineClient, MobyClient, NerdctlClient } from './containerClient';
 import ProgressTracker, { getProgressErrorDescription } from './progressTracker';
 
@@ -1314,6 +1314,10 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
         const distroLock = await this.progressTracker.action(t('progress.mountingWslData'), 100, this.mountData());
 
         try {
+          // The configure-allowed-images step below runs `mkcert -install`, which runs
+          // update-ca-certificates. Install the certificates first, so that run can't
+          // link a partly extracted set.
+          await this.progressTracker.action(t('progress.installingCaCertificates'), 100, this.installCACerts());
           await this.progressTracker.action(t('progress.installingContainerEngine'), 0, Promise.all([
             this.progressTracker.action(t('progress.startingWslEnvironment'), 100, async() => {
               const rdNetworkingDNS = 'gateway.rancher-desktop.internal';
@@ -1426,7 +1430,6 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
               // Do not await on this, as we don't want to wait until the proxy exits.
               this.runWslProxy().catch(console.error);
             }),
-            this.progressTracker.action(t('progress.installingCaCertificates'), 100, this.installCACerts()),
             this.progressTracker.action(t('progress.installingHelpers'), 50, this.installWSLHelpers()),
           ]));
 
@@ -1541,7 +1544,7 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
     const workdir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'rd-ca-'));
 
     try {
-      await this.execCommand('/bin/sh', '-c', 'rm -f /usr/local/share/ca-certificates/rd-*.crt');
+      await this.execCommand('/bin/sh', '-c', REMOVE_PREVIOUS_CA_CERTS);
       // Similar to Lima backends, we better use of tar here to improve the performance in case of
       // many certificates.
 
