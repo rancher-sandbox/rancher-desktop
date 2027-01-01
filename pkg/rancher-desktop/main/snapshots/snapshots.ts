@@ -18,7 +18,7 @@ class SnapshotsError {
   message: string;
 
   constructor(args: string[], response: SpawnResult) {
-    console.error(`snapshot error: command rdctl ${ args.join(' ') } => error ${ response.stdout }`);
+    console.error(`snapshot error: command rdctl ${ args.join(' ') } => error ${ response.stdout }\n${ response.stderr }`);
     try {
       const value = JSON.parse(response.stdout);
 
