@@ -273,8 +273,17 @@ export class ExtensionManagerImpl implements ExtensionManager {
       if (!this.isSupported(repo)) {
         // If this extension is explicitly not supported, don't re-install it.
         console.log(`Uninstalling unsupported extension ${ repo }:${ tag }`);
-        mainEvents.emit('settings-write', { application: { extensions: { installed: { [repo]: undefined } } } });
         mainEvents.emit('extensions/ui/uninstall', repo);
+        tasks.push((async() => {
+          try {
+            await (await this.getExtension(`${ repo }:${ tag }`)).uninstall();
+            // If the uninstall fails, keep the setting, so that the next start
+            // tries again.
+            mainEvents.emit('settings-write', { application: { extensions: { installed: { [repo]: undefined } } } });
+          } catch (ex) {
+            console.error(`Failed to uninstall unsupported extension ${ repo }:${ tag }`, ex);
+          }
+        })());
         continue;
       }
 
