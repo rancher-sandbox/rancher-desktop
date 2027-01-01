@@ -49,6 +49,9 @@ describe('deployment profiles', () => {
 [${ FULL_DEFAULTS_PATH }\\application\\Telemetry]
 "ENABLED"=dword:1
 
+[${ FULL_DEFAULTS_PATH }\\application\\extensions\\allowed]
+"list"=hex(7):00,00
+
 [${ FULL_DEFAULTS_PATH }\\application\\extensions\\installed]
 "bellingham"="WA"
 "portland"="OR"
@@ -162,6 +165,9 @@ describe('deployment profiles', () => {
 [${ FULL_DEFAULTS_PATH }]
 "version"=dword:${ versionHex }
 
+[${ FULL_DEFAULTS_PATH }\\application\\extensions\\allowed]
+"list"=""
+
 [${ FULL_DEFAULTS_PATH }\\CONTAINERENGINE]
 "name"="moby"
 
@@ -222,6 +228,7 @@ describe('deployment profiles', () => {
               adminAccess: false,
               telemetry:   { enabled: true },
               extensions:  {
+                allowed:   { list: [] },
                 installed: {
                   bellingham: 'WA',
                   portland:   'OR',
@@ -288,12 +295,13 @@ describe('deployment profiles', () => {
             });
           });
 
-          it('converts a single string into an array', async() => {
+          it('converts a string into an array, which is empty for an empty string', async() => {
             await clearRegistry();
             await installInRegistry(arrayFromSingleStringDefaultsUserRegFile);
             const profile = await readDeploymentProfiles(REGISTRY_PROFILE_PATHS);
 
             expect(profile.defaults).toMatchObject({
+              application:     { extensions: { allowed: { list: [] } } },
               containerEngine: { allowedImages: { patterns: ['hokey smoke!'] }, name: 'moby' },
             });
           });
