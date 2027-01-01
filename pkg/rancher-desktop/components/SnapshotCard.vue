@@ -54,25 +54,29 @@ export default defineComponent({
       /** Clear old event on Snapshots page */
       ipcRenderer.send('snapshot', null);
 
-      let snapshotCancelled = false;
-
-      ipcRenderer.once('snapshot/cancel', () => {
-        snapshotCancelled = true;
-        ipcRenderer.send(
-          'snapshot',
-          {
-            type:         'restore',
-            result:       'cancel',
-            snapshotName: this.snapshot?.name,
-            eventTime:    currentTime(),
-          },
-        );
-      });
-
       if (ok) {
+        let snapshotCancelled = false;
+
+        ipcRenderer.once('snapshot/cancel', () => {
+          snapshotCancelled = true;
+          ipcRenderer.send(
+            'snapshot',
+            {
+              type:         'restore',
+              result:       'cancel',
+              snapshotName: this.snapshot?.name,
+              eventTime:    currentTime(),
+            },
+          );
+        });
+
         ipcRenderer.send('preferences-close');
         ipcRenderer.on('dialog/mounted', async() => {
           const error = await this.$store.dispatch('snapshots/restore', this.snapshot.name);
+
+          if (snapshotCancelled) {
+            return;
+          }
 
           if (error) {
             ipcRenderer.send(
@@ -90,7 +94,7 @@ export default defineComponent({
               'snapshot',
               {
                 type:         'restore',
-                result:       snapshotCancelled ? 'cancel' : 'success',
+                result:       'success',
                 snapshotName: this.snapshot?.name,
                 eventTime:    currentTime(),
               },
@@ -100,6 +104,7 @@ export default defineComponent({
 
         await this.showRestoringSnapshotDialog('restore');
         ipcRenderer.removeAllListeners('dialog/mounted');
+        ipcRenderer.removeAllListeners('snapshot/cancel');
       }
     },
 

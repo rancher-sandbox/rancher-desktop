@@ -1,6 +1,5 @@
 <script lang="ts">
 import { Banner } from '@rancher/components';
-import isEmpty from 'lodash/isEmpty';
 import { defineComponent } from 'vue';
 import { mapGetters } from 'vuex';
 
@@ -47,18 +46,6 @@ export default defineComponent({
     ipcRenderer.on('snapshot', (_, event) => {
       this.snapshotEvent = event;
     });
-
-    if (isEmpty(this.$route.params)) {
-      return;
-    }
-
-    const {
-      type, result, snapshotName, eventTime,
-    } = this.$route.params as SnapshotEvent;
-
-    this.snapshotEvent = {
-      type, result, snapshotName, eventTime,
-    };
   },
 
   beforeUnmount() {
