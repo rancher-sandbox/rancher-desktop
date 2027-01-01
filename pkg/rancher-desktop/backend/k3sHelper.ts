@@ -175,6 +175,10 @@ export default class K3sHelper extends events.EventEmitter {
 
   protected pendingNetworkSetup = Latch();
   protected pendingInitialize: Promise<void> | undefined;
+  /** The update that `initialize()` started without waiting for it; never rejects. */
+  protected pendingUpdate:     Promise<void> = Promise.resolve();
+  /** How long `availableVersionsFor()` waits for the update, in milliseconds. */
+  protected updateWaitLimit = 30_000;
 
   /** The current architecture. */
   protected readonly arch: Architecture;
@@ -546,7 +550,7 @@ export default class K3sHelper extends events.EventEmitter {
         await this.readCache();
         if (Object.keys(this.versions).length > 0) {
           // Start a cache update asynchronously without waiting for it
-          this.updateCache().catch((ex: any) => {
+          this.pendingUpdate = this.updateCache().catch((ex: any) => {
             console.log(`updateCache failed: ${ ex }`);
           });
 
@@ -562,6 +566,42 @@ export default class K3sHelper extends events.EventEmitter {
     }
 
     return this.pendingInitialize;
+  }
+
+  /**
+   * Return `availableVersions`. If the given version is not listed yet, first
+   * wait for a running update, and add the version if the update found it.
+   * The result can still lack the version.
+   */
+  async availableVersionsFor(version: ShortVersion | undefined): Promise<SemanticVersionEntry[]> {
+    await this.initialize();
+    const parsedVersion = semver.parse(version);
+
+    // The update never adds a prerelease or a version below the minimum, so
+    // don't wait for one.
+    if (!parsedVersion || this.versions[parsedVersion.version] || parsedVersion.prerelease.length > 0 ||
+      semver.lt(parsedVersion, K3sHelper.minimumVersion)) {
+      return await this.availableVersions;
+    }
+    console.log(`Kubernetes version ${ version } is not listed; waiting for the version list update.`);
+    // Don't wait indefinitely. While GitHub limits our request rate, the update
+    // retries until the limit resets, which can take an hour.
+    await Promise.race([
+      this.pendingUpdate,
+      util.promisify(setTimeout)(this.updateWaitLimit, undefined, { ref: false }),
+    ]);
+
+    const availableVersions = await this.availableVersions;
+    const entry = this.versions[parsedVersion.version];
+
+    // `availableVersions` leaves out versions that are not downloaded yet if the
+    // connectivity check fails. That can happen even though the update has just
+    // found the version online, for example behind a proxy.
+    if (entry && !availableVersions.includes(entry)) {
+      availableVersions.push(entry);
+    }
+
+    return availableVersions;
   }
 
   /**
