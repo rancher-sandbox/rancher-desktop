@@ -1,5 +1,6 @@
 /** @jest-environment node */
 
+import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -481,6 +482,36 @@ describe(K3sHelper, () => {
       await expect(K3sHelper.selectClosestImage(new semver.SemVer('v1.99.3+k3s4'))).rejects.toThrow(NoCachedK3sVersionsError);
     } finally {
       readdir.mockRestore();
+    }
+  });
+
+  test('ensureK3sImages downloads a cached version again when a file is missing', async() => {
+    const cache = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'rd-k3s-cache-'));
+    const replacedCache = jest.replaceProperty(paths, 'cache', cache);
+
+    try {
+      const subject = new K3sHelper('x86_64');
+      const { exe, images: [image], checksum } = subject['filenames'];
+      const contents: Record<string, string> = { [exe]: 'k3s contents', [image]: 'image contents' };
+
+      contents[checksum] = [exe, image]
+        .map(name => `${ crypto.createHash('sha256').update(contents[name]).digest('hex') }  ${ name }\n`)
+        .join('');
+      modules.electron.net.fetch.mockImplementation((url: any) => {
+        return Promise.resolve(new Response(contents[path.posix.basename(url)]));
+      });
+
+      const version = new semver.SemVer('v1.99.3+k3s4');
+      const imagePath = path.join(cache, 'k3s', version.raw, image);
+
+      await subject.ensureK3sImages(version);
+      await fs.promises.rm(imagePath);
+      await subject.ensureK3sImages(version);
+
+      await expect(fs.promises.readFile(imagePath, 'utf-8')).resolves.toEqual(contents[image]);
+    } finally {
+      replacedCache.restore();
+      await fs.promises.rm(cache, { recursive: true, force: true });
     }
   });
 
