@@ -204,6 +204,26 @@ local_setup_file() {
     assert_failure
 }
 
+# The reset created a new VM, so the next restart is its second boot. If that boot
+# uses a newer image, it must replace the files in /etc too.
+@test 'Pretend that the new VM was created from an older image' {
+    skip_on_windows
+    rdsudo sh -c 'echo "# older image" >>/etc/init.d/lima-overlay'
+}
+
+@test 'Restart the VM by resetting Kubernetes' {
+    skip_on_windows
+    rdctl_reset --k8s
+    wait_for_kubelet
+}
+
+@test 'Verify that /etc comes from the current image' {
+    skip_on_windows
+    run -0 rdshell cat /etc/init.d/lima-overlay
+    assert_output --partial BUILD_ID
+    refute_output --partial "older image"
+}
+
 rdctl_reset() {
     capture_logs
     rdctl reset --verbose "$@"

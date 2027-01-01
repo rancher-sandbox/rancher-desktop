@@ -25,28 +25,15 @@ provision:
     mkdir -p /bootfs
     mount --bind / /bootfs
     # /bootfs/etc is empty on first boot because it has been moved to /mnt/data/etc by lima
-    if [ -f /bootfs/etc/os-release ]; then
-      # Alpine ships /etc/os-release as a symlink to ../usr/lib/os-release; lima's
-      # first-boot `mv /etc /mnt/data/` preserves that symlink in /mnt/data/etc.
-      # Symlinks always resolve to the current ISO's /usr/lib/os-release on the root
-      # tmpfs, so `diff -q` against /bootfs/etc/os-release matches while
-      # /etc/os-release is a symlink; the destructive migration below cannot fire in
-      # that state. Pre-1.22 RD never dereferenced; from 1.22 onward we dereference
-      # once so that future content checks compare regular files, and the destructive
-      # migration fires only on a real ISO content change.
+    if [ -f /bootfs/etc/init.d/lima-overlay ]; then
+      # /etc is on the data volume, so it still has the files from the old ISO after an
+      # upgrade. Each ISO has its own build ID in /etc/init.d/lima-overlay, so the copies
+      # differ only when the ISO has changed.
       #
-      # Reachable states once /bootfs/etc has ISO content:
-      #   /etc/os-release  | matches ISO  | how it arose                           | action
-      #   ---              | ---          | ---                                    | ---
-      #   symlink          | yes          | fresh VM 2nd boot, or pre-1.22 upgrade | dereference only
-      #   regular file     | yes          | RD >= 1.22 steady state                | no-op
-      #   regular file     | no           | real ISO content change                | full migration
-      if [ -L /etc/os-release ]; then
-        # Using a temp file just in case dereferencing a symlink onto itself has a race condition.
-        cp -L /etc/os-release /etc/os-release.tmp
-        mv /etc/os-release.tmp /etc/os-release
-      fi
-      if ! diff -q /etc/os-release /bootfs/etc/os-release; then
+      # /etc/os-release has the build ID too, but it is a symlink into the current ISO
+      # until the first migration, so it would hide an upgrade. /etc/alpine-release can
+      # be the same in two ISOs, and `apk upgrade` in the VM changes it.
+      if ! diff -q /etc/init.d/lima-overlay /bootfs/etc/init.d/lima-overlay; then
         # When we are upgrading from an ISO we will install new packages during boot.
         # But Lima will restore the old /etc/apk/world file and run `apk fix --no-network`
         # to restore packages from cache that were installed manually. This will however
@@ -81,7 +68,7 @@ provision:
         mv /bootfs/etc/* /etc
         mv /tmp/os-release /etc
 
-        # install updated files from /usr/local, e.g. nerdctl, buildkit, cni plugins
+        # install updated files from /usr/local, e.g. nerdctl, buildkit
         cp -pr /bootfs/usr/local /usr
 
         # Keep the lima-init.log around for debugging    
