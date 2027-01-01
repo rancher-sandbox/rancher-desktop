@@ -278,9 +278,32 @@ start_application() {
     fi
 }
 
+# Some GitHub runners have a proxy listening on 127.0.0.2:443, so Lima cannot
+# bind 0.0.0.0:443 there. Forward port 443 to 127.0.0.1 instead.
+# See https://github.com/actions/runner-images/issues/15496
+# The test may have written its own override.yaml already, so append to it.
+forward_https_to_localhost() {
+    local override="$LIMA_HOME/_config/override.yaml"
+    # An earlier launch may have added the rule already.
+    if [[ -f $override ]] && grep --quiet '^portForwards:' "$override"; then
+        return
+    fi
+    mkdir -p "$LIMA_HOME/_config"
+    cat <<EOF >>"$override"
+portForwards:
+- guestPort: 443
+  guestIPMustBeZero: true
+  hostIP: 127.0.0.1
+EOF
+}
+
 launch_the_application() {
     local args=("$@")
     trace "$*"
+
+    if is_linux; then
+        forward_https_to_localhost
+    fi
 
     if using_dev_mode; then
         # translate args back into the internal API format
