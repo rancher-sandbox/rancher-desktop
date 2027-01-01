@@ -23,6 +23,12 @@ export default defineComponent({
       required: true,
     },
   },
+  data() {
+    return {
+      typedItem:   '',
+      isDuplicate: false,
+    };
+  },
   computed: {
     ...mapGetters('preferences', ['isPreferenceLocked']),
     isFieldDisabled() {
@@ -39,15 +45,19 @@ export default defineComponent({
     onChange<P extends keyof RecursiveTypes<Settings>>(property: P, value: RecursiveTypes<Settings>[P]) {
       this.$store.dispatch('preferences/updatePreferencesData', { property, value });
     },
-    onType(item: string) {
-      if (item) {
-        this.$store.dispatch('preferences/setCanApply', item.trim().length > 0);
-      }
+    onType(item?: string) {
+      this.typedItem = item?.trim() ?? '';
+      this.updateCanApply();
     },
     onDuplicate(err: boolean) {
-      if (err) {
-        this.$store.dispatch('preferences/setCanApply', false);
-      }
+      this.isDuplicate = err;
+      this.updateCanApply();
+    },
+    // The list emits "errors" when the duplicate error appears or disappears,
+    // but not when one duplicate replaces another. So typing must check the
+    // last reported error before it enables Apply.
+    updateCanApply() {
+      this.$store.dispatch('preferences/setCanApply', this.typedItem.length > 0 && !this.isDuplicate);
     },
   },
 });
@@ -122,7 +132,7 @@ export default defineComponent({
             :actions-position="'left'"
             :items="preferences.experimental.virtualMachine.proxy.noproxy"
             :error-messages="noproxyErrorMessages"
-            bulk-addition-delimiter=","
+            :bulk-addition-delimiter="/,/"
             @change="Array.isArray($event) && onChange('experimental.virtualMachine.proxy.noproxy', $event)"
             @type:item="onType($event)"
             @errors="onDuplicate($event.duplicate)"

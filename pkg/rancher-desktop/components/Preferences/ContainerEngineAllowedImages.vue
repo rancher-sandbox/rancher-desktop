@@ -24,6 +24,12 @@ export default defineComponent({
       required: true,
     },
   },
+  data() {
+    return {
+      typedItem:   '',
+      isDuplicate: false,
+    };
+  },
   computed: {
     ...mapGetters('preferences', ['isPreferenceLocked']),
     patterns(): string[] {
@@ -43,18 +49,19 @@ export default defineComponent({
     onChange<P extends keyof RecursiveTypes<Settings>>(property: P, value: RecursiveTypes<Settings>[P]) {
       this.$store.dispatch('preferences/updatePreferencesData', { property, value });
     },
-    onType(item: string) {
-      if (item) {
-        this.setCanApply(item.trim().length > 0);
-      }
+    onType(item?: string) {
+      this.typedItem = item?.trim() ?? '';
+      this.updateCanApply();
     },
     onDuplicate(err: boolean) {
-      if (err) {
-        this.setCanApply(false);
-      }
+      this.isDuplicate = err;
+      this.updateCanApply();
     },
-    setCanApply(val: boolean) {
-      this.$store.dispatch('preferences/setCanApply', val);
+    // The list emits "errors" when the duplicate error appears or disappears,
+    // but not when one duplicate replaces another. So typing must check the
+    // last reported error before it enables Apply.
+    updateCanApply() {
+      this.$store.dispatch('preferences/setCanApply', this.typedItem.length > 0 && !this.isDuplicate);
     },
   },
 });
