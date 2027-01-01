@@ -26,7 +26,7 @@ class Result:
     """
     A Result describes a test run, which is a matrix entry.
     """
-    # The name of the test; either a directory or a file name (without extension)
+    # The name of the test; either a directory or a file name (with extension)
     name: str
     host: Hosts
     engine: Engines
@@ -60,13 +60,23 @@ def resolve_test(test: str, platform: Platforms) -> Iterator[str]:
 # the guest would let it run there again.
 SKIP_ON_MACOS = ("extensions",)
 
+# These files skip all their tests outside Windows, but on macOS each of them
+# would still get its own job for each container engine.
+WINDOWS_ONLY = (
+    "containers/host-network-ports",
+    "containers/published-udp-ports",
+    "containers/wsl-docker-proxy",
+)
+
 def skip_test(test: Result) -> bool:
     """
     Check if a given test should be skipped.
-    We skip some tests because the CI machines can't handle them.
+    We skip some tests because the CI machines can't handle them, and some
+    because they need Windows.
     """
-    suite = test.name.split("/")[0]
-    return test.host == "macos-15-intel" and suite in SKIP_ON_MACOS
+    name = test.name.removesuffix(".bats")
+    suite = name.split("/")[0]
+    return test.host == "macos-15-intel" and (suite in SKIP_ON_MACOS or name in WINDOWS_ONLY)
 
 results: List[Result] = list()
 errors: bool = False
