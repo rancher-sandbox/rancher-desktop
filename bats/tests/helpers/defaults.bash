@@ -113,7 +113,12 @@ fi
 
 ########################################################################
 if is_unix; then
-    : "${RD_MOUNT_TYPE:=reverse-sshfs}"
+    # Use Rancher Desktop's own default: virtiofs on VZ, reverse-sshfs otherwise.
+    if using_vz_emulation; then
+        : "${RD_MOUNT_TYPE:=virtiofs}"
+    else
+        : "${RD_MOUNT_TYPE:=reverse-sshfs}"
+    fi
 
     validate_enum RD_MOUNT_TYPE reverse-sshfs 9p virtiofs
 
