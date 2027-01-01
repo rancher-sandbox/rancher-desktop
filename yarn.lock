@@ -2276,6 +2276,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@isaacs/nonrecursive-glob-match@npm:^1.1.15":
+  version: 1.1.15
+  resolution: "@isaacs/nonrecursive-glob-match@npm:1.1.15"
+  checksum: 10c0/b6f8d858ac06ab85504438b9e89f0c88491487719a2a83e0157bff9dc539a6958fa1b4e63c7c9b385263a7d839bb416bfed6f7154df632aaecdce64f8ae9d7c8
+  languageName: node
+  linkType: hard
+
 "@istanbuljs/load-nyc-config@npm:^1.0.0":
   version: 1.1.0
   resolution: "@istanbuljs/load-nyc-config@npm:1.1.0"
@@ -10064,13 +10071,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^15.0.15":
-  version: 15.0.15
-  resolution: "glob@npm:15.0.15"
+"glob@npm:^15.0.16":
+  version: 15.0.16
+  resolution: "glob@npm:15.0.16"
   dependencies:
-    minimatch: "npm:^11.0.27"
+    minimatch: "npm:^11.0.28"
     path-scurry: "npm:^4.1.6"
-  checksum: 10c0/bd0bb6547cc42d27ea3f111ca45b9016dfb1abe4e2eed4962cea334056389e97acdf02d62970d5d63fa1346df9df0bb7451f3b640e4ee0251488ed7e6f4d50ec
+  checksum: 10c0/2c8337eb970e323bc573f88b982de5317231d8f3ed2654171fc2c776337c38ee4bea85632d69bc5ee128a12616926cb749822442a406a1c079276b720a6b0400
   languageName: node
   linkType: hard
 
@@ -12496,13 +12503,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.1, minimatch@npm:^11.0.27, minimatch@npm:^11.0.5":
+"minimatch@npm:^11.0.1, minimatch@npm:^11.0.5":
   version: 11.0.31
   resolution: "minimatch@npm:11.0.31"
   dependencies:
     "@isaacs/nonrecursive-glob-match": "npm:^1.1.14"
     brace-expansion: "npm:^5.1.6"
   checksum: 10c0/9117250396cee1f71bb6e191f76193fe0ed802e955913ca6dfe0f4dc7b0858a340f729abb34ca235043edb805e59126a120830d60d3cbbd5a9dfa7ed34dc4a34
+  languageName: node
+  linkType: hard
+
+"minimatch@npm:^11.0.28":
+  version: 11.0.33
+  resolution: "minimatch@npm:11.0.33"
+  dependencies:
+    "@isaacs/nonrecursive-glob-match": "npm:^1.1.15"
+    brace-expansion: "npm:^5.1.6"
+  checksum: 10c0/ae1b4ae52bffefdcf7e991e20e9b72c902c076cecf749ddffd7e266b708404a172fe4a7b51d20fa16110b4518fa585daa12392b6d03acad2ea3c226d77f0cb77
   languageName: node
   linkType: hard
 
@@ -14508,7 +14525,7 @@ __metadata:
     express: "npm:5.3.0"
     floating-vue: "npm:5.4.0"
     fs-extra: "npm:11.4.1"
-    glob: "npm:^15.0.15"
+    glob: "npm:^15.0.16"
     globals: "npm:17.15.1"
     intl-messageformat: "npm:13.0.0"
     jest: "npm:30.5.2"
