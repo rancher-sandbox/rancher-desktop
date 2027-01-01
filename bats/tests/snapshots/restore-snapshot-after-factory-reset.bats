@@ -2,6 +2,7 @@ load '../helpers/load'
 
 local_setup() {
     SNAPSHOT=some-test-snapshot-name
+    RD_CONTAINER_ENGINE=containerd
 }
 
 @test 'factory reset and delete all the snapshots' {
@@ -10,18 +11,14 @@ local_setup() {
 }
 
 @test 'start up using containerd' {
-    # TODO TODO TODO
-    # Using the container engine name to check if a snapshot has been
-    # restored is one of the worst possible choices, as the engine choice
-    # is built into so much logic in the helper functions.
-    # Maybe pull an image and verify the image is still there after the
-    # restore.
-    # TODO TODO TODO
-    RD_CONTAINER_ENGINE=containerd
     start_kubernetes
     wait_for_container_engine
     wait_for_kubelet
     wait_for_backend
+}
+
+@test 'pull an image' {
+    ctrctl pull --quiet "$IMAGE_BUSYBOX"
 }
 
 @test 'shut down and make a snapshot' {
@@ -61,6 +58,10 @@ local_setup() {
     run jq_output .containerEngine.name
     assert_success
     assert_output --partial containerd
+}
+
+@test 'verify that the image has been restored' {
+    ctrctl image inspect "$IMAGE_BUSYBOX"
 }
 
 @test 'delete the snapshot and verify there are no others' {

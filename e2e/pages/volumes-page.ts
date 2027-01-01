@@ -18,6 +18,7 @@ export class VolumesPage {
   readonly namespaceSelector: Locator;
   readonly searchBox:         Locator;
   readonly errorBanner:       Locator;
+  readonly fileBreadcrumbs:   Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -26,6 +27,7 @@ export class VolumesPage {
     this.namespaceSelector = page.getByTestId('namespace-selector');
     this.searchBox = page.getByTestId('search-input');
     this.errorBanner = page.getByTestId('error-banner');
+    this.fileBreadcrumbs = page.locator('.path-breadcrumb .breadcrumb-item');
   }
 
   getVolumeRow(volumeName: string) {
@@ -55,6 +57,17 @@ export class VolumesPage {
 
   async browseVolumeFiles(volumeName: string) {
     await this.clickVolumeAction(volumeName, 'browse');
+  }
+
+  /** Get the file browser's row for a file or directory, by its path in the volume. */
+  getFileInfo(filePath: string) {
+    const row = this.page.locator(`.files-table tr.main-row[data-node-id="${ filePath }"]`);
+
+    return {
+      row,
+      name: row.locator('.file-name'),
+      size: row.locator('td').nth(1),
+    };
   }
 
   async deleteVolume(volumeName: string) {

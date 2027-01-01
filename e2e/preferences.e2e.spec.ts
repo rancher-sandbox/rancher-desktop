@@ -227,15 +227,29 @@ test.describe.serial('Main App Test', () => {
   });
 
   test.describe.serial('Preferences State', () => {
+    // The window shows a tab's content only after it has saved which tab is open.
+    // Wait for the content before closing the window, or the tab may not be saved.
+    async function showContainerEngineGeneralTab() {
+      const { containerEngine } = new PreferencesPage(preferencesWindow);
+
+      await containerEngine.nav.click();
+      // The application page has a general tab too, so wait for a tab that it doesn't have.
+      await expect(containerEngine.tabAllowedImages).toBeVisible();
+      await containerEngine.tabGeneral.click();
+      await expect(containerEngine.containerEngine).toBeVisible();
+    }
+
     test.beforeAll(async() => {
       const { application } = new PreferencesPage(preferencesWindow);
 
-      // Start this collection of tests on the environment tab
-      await application.nav.click();
       if (os.platform() === 'win32') {
-        await application.tabGeneral.click();
+        // The environment tab test is skipped on Windows, so start on the tab that the next test expects.
+        await showContainerEngineGeneralTab();
       } else {
+        // Start this collection of tests on the environment tab
+        await application.nav.click();
         await application.tabEnvironment.click();
+        await expect(application.pathManagement).toBeVisible();
       }
 
       // This collection of tests is about making sure that we persist state
@@ -262,11 +276,13 @@ test.describe.serial('Main App Test', () => {
 
       expect(preferencesWindow).toBeDefined();
 
-      const { application, containerEngine } = new PreferencesPage(preferencesWindow);
-
-      await application.tabEnvironment.click();
+      // Wait for the window to actually load (i.e. transition from
+      // app://index.html/#/preferences to app://index.html/#/Preferences#environment)
+      await preferencesWindow.waitForURL(/Preferences#/i);
+      const { application, activeTab } = new PreferencesPage(preferencesWindow);
 
       await expect(application.nav).toHaveClass('preferences-nav-item active');
+      await expect(activeTab).toHaveText('Environment');
       await expect(application.tabBehavior).toBeVisible();
       await expect(application.tabEnvironment).toBeVisible();
       await expect(application.administrativeAccess).not.toBeVisible();
@@ -275,8 +291,7 @@ test.describe.serial('Main App Test', () => {
       await expect(application.pathManagement).toBeVisible();
 
       // Move onto the container engine before starting the next test
-      await containerEngine.nav.click();
-      await containerEngine.tabGeneral.click();
+      await showContainerEngineGeneralTab();
     });
 
     test('should render container engine page after close and reopen preferences modal', async() => {
@@ -284,14 +299,10 @@ test.describe.serial('Main App Test', () => {
       // Wait for the window to actually load (i.e. transition from
       // app://index.html/#/preferences to app://index.html/#/Preferences#general)
       await preferencesWindow.waitForURL(/Preferences#/i);
-      const { containerEngine } = new PreferencesPage(preferencesWindow);
+      const { containerEngine, activeTab } = new PreferencesPage(preferencesWindow);
 
-      if (os.platform() === 'win32') {
-        // We didn't run the previous test which landed on `tabGeneral`, so run that here.
-        await containerEngine.nav.click();
-        await containerEngine.tabGeneral.click();
-      }
       await expect(containerEngine.nav).toHaveClass('preferences-nav-item active');
+      await expect(activeTab).toHaveText('General');
       await expect(containerEngine.containerEngine).toBeVisible();
 
       await expect(containerEngine.tabGeneral).toBeVisible();
@@ -299,6 +310,7 @@ test.describe.serial('Main App Test', () => {
 
       // Move onto the allowed images tab before the next test
       await containerEngine.tabAllowedImages.click();
+      await expect(containerEngine.allowedImages).toBeVisible();
     });
 
     test('should render allowed image tab in container engine page after close and reopen preferences modal', async() => {
@@ -306,9 +318,10 @@ test.describe.serial('Main App Test', () => {
       // Wait for the window to actually load (i.e. transition from
       // app://index.html/#/preferences to app://index.html/#/Preferences#general)
       await preferencesWindow.waitForURL(/Preferences#/i);
-      const { containerEngine } = new PreferencesPage(preferencesWindow);
+      const { containerEngine, activeTab } = new PreferencesPage(preferencesWindow);
 
       await expect(containerEngine.nav).toHaveClass('preferences-nav-item active');
+      await expect(activeTab).toHaveText('Allowed Images');
       await expect(containerEngine.allowedImages).toBeVisible();
       await expect(containerEngine.containerEngine).not.toBeVisible();
     });
