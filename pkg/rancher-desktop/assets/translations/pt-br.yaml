@@ -1099,8 +1099,8 @@ preferences:
   resetDialog:
     # @source Apply and reset
     apply: Aplicar e redefinir
-    # @source These changes will reset the Kubernetes cluster, which will result in a loss of workloads and container images.
-    detail: Essas alterações redefinirão o cluster Kubernetes, o que resultará na perda de cargas de trabalho e imagens de contêiner.
+    # @source Resetting the Kubernetes cluster deletes workloads and data in local persistent volumes. Create a snapshot first if you need to keep this data.
+    detail: Redefinir o cluster Kubernetes exclui as cargas de trabalho e os dados dos volumes persistentes locais. Crie um snapshot primeiro se precisar preservar esses dados.
     # @source Apply preferences and reset Kubernetes?
     message: Aplicar as configurações e redefinir o Kubernetes?
     # @source Rancher Desktop - Reset Kubernetes

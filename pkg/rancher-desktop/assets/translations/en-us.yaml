@@ -877,7 +877,7 @@ preferences:
   resetDialog:
     apply: Apply and reset
     # @no-translate Kubernetes
-    detail: These changes will reset the Kubernetes cluster, which will result in a loss of workloads and container images.
+    detail: Resetting the Kubernetes cluster deletes workloads and data in local persistent volumes. Create a snapshot first if you need to keep this data.
     # @no-translate Kubernetes
     message: Apply preferences and reset Kubernetes?
     # @no-translate Rancher Desktop, Kubernetes

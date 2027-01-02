@@ -57,7 +57,7 @@ import { RecursivePartial, RecursiveReadonly } from '@pkg/utils/typeUtils';
 import getWSLVersion from '@pkg/utils/wslVersion';
 import * as window from '@pkg/window';
 import { closeDashboard, openDashboard } from '@pkg/window/dashboard';
-import { openPreferences, preferencesSetDirtyFlag } from '@pkg/window/preferences';
+import { confirmKubernetesReset, openPreferences, preferencesSetDirtyFlag } from '@pkg/window/preferences';
 
 // https://www.electronjs.org/docs/latest/breaking-changes#changed-gtk-4-is-default-when-running-gnome
 if (process.platform === 'linux') {
@@ -761,6 +761,8 @@ ipcMainProxy.on('preferences-open', () => {
 ipcMainProxy.on('preferences-close', () => {
   window.getWindow('preferences')?.close();
 });
+
+ipcMainProxy.handle('preferences-confirm-reset', () => confirmKubernetesReset());
 
 ipcMainProxy.on('preferences-set-dirty', (_event, dirtyFlag) => {
   preferencesSetDirtyFlag(dirtyFlag);

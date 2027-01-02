@@ -80,37 +80,14 @@ export default defineComponent({
       ipcRenderer.send('preferences-close');
     },
     async applyPreferences() {
-      const resetAccepted = await this.proposePreferences();
+      const { error, reset } = await this.$store.dispatch('preferences/proposePreferences');
 
-      if (!resetAccepted) {
+      if (error || (reset && !await ipcRenderer.invoke('preferences-confirm-reset'))) {
         return;
       }
 
       await this.$store.dispatch('preferences/commitPreferences');
       this.closePreferences();
-    },
-    async proposePreferences() {
-      const { reset } = await this.$store.dispatch('preferences/proposePreferences');
-
-      if (!reset) {
-        return true;
-      }
-
-      const cancelPosition = 1;
-
-      const result = await ipcRenderer.invoke('show-message-box', {
-        title:    this.t('preferences.resetDialog.title'),
-        type:     'warning',
-        message:  this.t('preferences.resetDialog.message'),
-        detail:   this.t('preferences.resetDialog.detail'),
-        cancelId: cancelPosition,
-        buttons:  [
-          this.t('preferences.resetDialog.apply'),
-          this.t('generic.cancel'),
-        ],
-      });
-
-      return result.response !== cancelPosition;
     },
     reloadPreferences() {
       window.location.reload();

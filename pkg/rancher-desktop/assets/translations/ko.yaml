@@ -1068,8 +1068,8 @@ preferences:
   resetDialog:
     # @source Apply and reset
     apply: 적용 및 재설정
-    # @source These changes will reset the Kubernetes cluster, which will result in a loss of workloads and container images.
-    detail: 이 변경 사항은 Kubernetes 클러스터를 재설정하며, 워크로드와 컨테이너 이미지가 손실됩니다.
+    # @source Resetting the Kubernetes cluster deletes workloads and data in local persistent volumes. Create a snapshot first if you need to keep this data.
+    detail: Kubernetes 클러스터를 재설정하면 워크로드와 로컬 영구 볼륨의 데이터가 삭제됩니다. 이 데이터를 보존해야 하는 경우 먼저 스냅샷을 생성하세요.
     # @source Apply preferences and reset Kubernetes?
     message: 환경설정을 적용하고 Kubernetes를 재설정하시겠습니까?
     # @source Rancher Desktop - Reset Kubernetes

@@ -128,6 +128,7 @@ export interface IpcMainEvents {
  */
 export interface IpcMainInvokeEvents {
   'get-locked-fields':         () => import('@pkg/config/settings').LockedSettingsType;
+  'preferences-confirm-reset': () => boolean;
   /** Fetch the raw RSS XML of the Rancher Desktop blog. */
   'get-blog-feed':             () => string;
   'settings-write':            (arg: RecursivePartial<import('@pkg/config/settings').Settings>) => void;
