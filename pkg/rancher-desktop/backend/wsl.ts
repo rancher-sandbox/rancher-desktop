@@ -113,6 +113,17 @@ type wslExecOptions = execOptions & {
   distro?:   string;
 };
 
+/**
+ * Returns the contents of the OpenRC configuration file for buildkitd.  The
+ * file is sourced by the shell, and the log directory is inside the Windows
+ * user profile, so it must be quoted: user names can contain spaces and
+ * apostrophes.
+ * @param logDir The log directory, as a path inside the distribution.
+ */
+export function buildkitdConf(logDir: string): string {
+  return `${ SERVICE_BUILDKITD_CONF }\nlog_file="${ logDir }/buildkitd.log"\n`;
+}
+
 export default class WSLBackend extends events.EventEmitter implements VMBackend, VMExecutor {
   constructor(kubeFactory: (backend: WSLBackend) => KubernetesBackend) {
     super();
@@ -1361,8 +1372,7 @@ export default class WSLBackend extends events.EventEmitter implements VMBackend
                     LOG_DIR:           logPath,
                   });
                   await this.writeFile(`/etc/init.d/buildkitd`, SERVICE_BUILDKITD_INIT, 0o755);
-                  await this.writeFile(`/etc/conf.d/buildkitd`,
-                    `${ SERVICE_BUILDKITD_CONF }\nlog_file=${ logPath }/buildkitd.log\n`);
+                  await this.writeFile(`/etc/conf.d/buildkitd`, buildkitdConf(logPath));
                 }),
                 this.progressTracker.action(t('progress.proxyConfigSetup'), 50, async() => {
                   await this.execCommand('mkdir', '-p', '/etc/moproxy');
